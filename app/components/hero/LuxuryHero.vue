@@ -1,17 +1,27 @@
 <script setup lang="ts">
 import LuxuryHeader from '~/components/hero/LuxuryHeader.vue'
+import { useHeroIntroMotion } from '~/composables/useHeroIntroMotion'
 
 const desktopSculptureSource = '/media/hero/sculpture-light-desktop.webp'
 const mobileSculptureSource = '/media/hero/sculpture-light-mobile.webp'
+const heroElement = ref<HTMLElement | null>(null)
+
+useHeroIntroMotion(heroElement)
 </script>
 
 <template>
-  <section id="experience" class="luxury-hero" aria-labelledby="hero-title">
+  <section
+    id="experience"
+    ref="heroElement"
+    class="luxury-hero"
+    aria-labelledby="hero-title"
+    data-hero-intro="pending"
+  >
     <div class="luxury-hero__atmosphere" aria-hidden="true" />
 
     <LuxuryHeader />
 
-    <div class="luxury-hero__art" aria-hidden="true">
+    <div class="luxury-hero__art" aria-hidden="true" data-hero-motion="sculpture">
       <picture class="luxury-hero__picture">
         <source
           media="(max-width: 640px)"
@@ -33,15 +43,23 @@ const mobileSculptureSource = '/media/hero/sculpture-light-mobile.webp'
     </div>
 
     <div class="luxury-hero__title-block">
-      <p class="luxury-hero__eyebrow">DIGITAL PRECISION <span>·</span> HUMAN CARE</p>
+      <p class="luxury-hero__eyebrow" data-hero-motion="eyebrow">
+        DIGITAL PRECISION <span>·</span> HUMAN CARE
+      </p>
       <h1 id="hero-title" class="luxury-hero__title">
-        <span>PRECISION,</span>
-        <span>SHAPED INTO</span>
-        <span>A SMILE.</span>
+        <span class="luxury-hero__title-line" data-hero-title-mask>
+          <span class="luxury-hero__title-line-text" data-hero-title-line>PRECISION,</span>
+        </span>
+        <span class="luxury-hero__title-line" data-hero-title-mask>
+          <span class="luxury-hero__title-line-text" data-hero-title-line>SHAPED INTO</span>
+        </span>
+        <span class="luxury-hero__title-line" data-hero-title-mask>
+          <span class="luxury-hero__title-line-text" data-hero-title-line>A SMILE.</span>
+        </span>
       </h1>
       <div id="consultation" class="luxury-hero__consultation">
-        <p>Digital planning, refined aesthetics, and care designed around you.</p>
-        <a class="luxury-hero__primary-action" href="#consultation">
+        <p data-hero-motion="copy">Digital planning, refined aesthetics, and care designed around you.</p>
+        <a class="luxury-hero__primary-action" href="#consultation" data-hero-motion="primary-action">
           <span>REQUEST A CONSULTATION</span>
           <svg aria-hidden="true" viewBox="0 0 18 18">
             <path d="M3.5 9h10M10 5l4 4-4 4" />

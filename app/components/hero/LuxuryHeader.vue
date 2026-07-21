@@ -115,7 +115,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <header class="luxury-header">
+  <header class="luxury-header" data-hero-motion="header">
     <a class="luxury-header__brand" href="#experience" aria-label="Lumera Dental, home">
       <span class="luxury-header__brand-name">LUMERA</span>
       <span class="luxury-header__brand-descriptor">DENTAL</span>

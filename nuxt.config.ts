@@ -1,3 +1,44 @@
+const heroIntroPrepaint = `
+(() => {
+  const className = 'hero-intro-prepaint'
+  const recoveryKey = '__lumeraHeroIntroRecovery'
+  const root = document.documentElement
+
+  try {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      root.classList.remove(className)
+      return
+    }
+
+    root.classList.add(className)
+    let timer
+
+    function cancel() {
+      if (timer !== undefined) window.clearTimeout(timer)
+      window.removeEventListener('load', armRecovery)
+      delete window[recoveryKey]
+    }
+
+    function recover() {
+      root.classList.remove(className)
+      cancel()
+    }
+
+    function armRecovery() {
+      timer = window.setTimeout(recover, 4000)
+    }
+
+    window[recoveryKey] = { cancel }
+
+    if (document.readyState === 'complete') armRecovery()
+    else window.addEventListener('load', armRecovery, { once: true })
+  } catch {
+    root.classList.remove(className)
+    delete window[recoveryKey]
+  }
+})()
+`
+
 export default defineNuxtConfig({
   compatibilityDate: '2026-07-19',
   devtools: { enabled: false },
@@ -12,6 +53,13 @@ export default defineNuxtConfig({
     head: {
       htmlAttrs: { lang: 'en' },
       title: 'Lumera Dental — Digital Precision, Human Care',
+      script: [
+        {
+          key: 'hero-intro-prepaint',
+          tagPosition: 'head',
+          innerHTML: heroIntroPrepaint,
+        },
+      ],
       meta: [
         {
           name: 'description',
