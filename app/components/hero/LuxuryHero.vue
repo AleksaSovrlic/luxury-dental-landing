@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import LuxuryHeader from '~/components/hero/LuxuryHeader.vue'
 
-const sculptureSource = '/media/hero/sculpture-light-desktop.webp'
+const desktopSculptureSource = '/media/hero/sculpture-light-desktop.webp'
+const mobileSculptureSource = '/media/hero/sculpture-light-mobile.webp'
 </script>
 
 <template>
@@ -10,17 +11,25 @@ const sculptureSource = '/media/hero/sculpture-light-desktop.webp'
 
     <LuxuryHeader />
 
-    <div class="luxury-hero__sculpture luxury-hero__sculpture--rear" aria-hidden="true">
-      <img
-        :src="sculptureSource"
-        alt=""
-        width="2752"
-        height="1536"
-        loading="eager"
-        fetchpriority="high"
-        decoding="async"
-        draggable="false"
-      >
+    <div class="luxury-hero__art" aria-hidden="true">
+      <picture class="luxury-hero__picture">
+        <source
+          media="(max-width: 640px)"
+          :srcset="mobileSculptureSource"
+          width="1776"
+          height="700"
+        >
+        <img
+          :src="desktopSculptureSource"
+          alt=""
+          width="2752"
+          height="1536"
+          loading="eager"
+          fetchpriority="high"
+          decoding="async"
+          draggable="false"
+        >
+      </picture>
     </div>
 
     <div class="luxury-hero__title-block">
