@@ -1,5 +1,9 @@
+<script setup lang="ts">
+import LuxuryHero from '~/components/hero/LuxuryHero.vue'
+</script>
+
 <template>
   <main id="main-content">
-    <h1>Dental Clinic — Cinematic Concept</h1>
+    <LuxuryHero />
   </main>
 </template>

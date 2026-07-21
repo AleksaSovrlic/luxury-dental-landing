@@ -6,15 +6,16 @@ export default defineNuxtConfig({
     '@fontsource-variable/manrope/index.css',
     '~/assets/styles/tokens.css',
     '~/assets/styles/global.css',
+    '~/assets/styles/hero.css',
   ],
   app: {
     head: {
       htmlAttrs: { lang: 'en' },
-      title: 'Dental Clinic — Cinematic Concept',
+      title: 'Lumera Dental — Digital Precision, Human Care',
       meta: [
         {
           name: 'description',
-          content: 'An original cinematic dental-clinic concept exploring digital precision, refined aesthetics, and human care.',
+          content: 'Lumera Dental pairs digital planning, refined aesthetics, and care designed around you.',
         },
         { name: 'robots', content: 'noindex, nofollow, noarchive' },
         { name: 'theme-color', content: '#f7f8fa' },

@@ -1,0 +1,403 @@
+.luxury-hero {
+  --layer-atmosphere: 0;
+  --layer-sculpture-rear: 10;
+  --layer-content: 20;
+  --layer-header: 40;
+  --layer-menu: 50;
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  overflow: clip;
+  background: var(--porcelain);
+}
+
+.luxury-hero__atmosphere {
+  position: absolute;
+  z-index: var(--layer-atmosphere);
+  inset: 0;
+  background:
+    radial-gradient(ellipse 58% 54% at 50% 39%, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.76) 36%, rgba(237, 244, 251, 0.2) 68%, transparent 100%),
+    var(--porcelain);
+  pointer-events: none;
+}
+
+.luxury-header {
+  position: absolute;
+  z-index: var(--layer-header);
+  top: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) auto minmax(12rem, 1fr);
+  align-items: center;
+  width: 100%;
+  padding: 2rem clamp(2rem, 4vw, 4.5rem);
+}
+
+.luxury-header__brand {
+  display: inline-flex;
+  align-items: baseline;
+  justify-self: start;
+  gap: 0.55rem;
+  width: fit-content;
+  text-decoration: none;
+}
+
+.luxury-header__brand-name {
+  font-family: var(--font-display);
+  font-size: 1.38rem;
+  line-height: 1;
+  letter-spacing: 0.09em;
+}
+
+.luxury-header__brand-descriptor {
+  color: var(--sapphire);
+  font-size: 0.56rem;
+  font-weight: 650;
+  letter-spacing: 0.24em;
+}
+
+.luxury-header__desktop-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1.15rem, 2vw, 2.3rem);
+}
+
+.luxury-header__desktop-nav a {
+  color: var(--deep-blue);
+  font-size: 0.625rem;
+  font-weight: 650;
+  letter-spacing: 0.16em;
+  text-decoration: none;
+}
+
+.luxury-header__desktop-nav a:hover,
+.luxury-header__desktop-nav a:focus-visible {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.45rem;
+}
+
+.luxury-header__appointment {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  gap: 0.6rem;
+  min-height: 2.3rem;
+  padding: 0.58rem 0.7rem 0.58rem 0.86rem;
+  border: 1px solid var(--navy);
+  border-radius: 2px;
+  color: var(--white);
+  background: var(--navy);
+  font-size: 0.53rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-decoration: none;
+}
+
+.luxury-header__appointment svg,
+.luxury-hero__primary-action svg {
+  width: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: square;
+  stroke-width: 1.3;
+}
+
+.luxury-header__appointment svg {
+  width: 0.86rem;
+}
+
+.luxury-header__menu-button,
+.luxury-header__mobile-nav {
+  display: none;
+}
+
+.luxury-hero__title-block {
+  position: absolute;
+  z-index: var(--layer-content);
+  top: clamp(8rem, 15.4vh, 9.8rem);
+  left: 50%;
+  width: min(76rem, calc(100% - 4rem));
+  translate: -50% 0;
+  text-align: center;
+}
+
+.luxury-hero__eyebrow {
+  margin: 0 0 clamp(1rem, 2vh, 1.4rem);
+  color: var(--sapphire);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+}
+
+.luxury-hero__eyebrow span {
+  display: inline-block;
+  padding: 0 0.34em;
+  color: var(--muted);
+}
+
+.luxury-hero__title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: clamp(4.8rem, 7.72vw, 7.05rem);
+  font-weight: 400;
+  line-height: 0.8;
+  letter-spacing: -0.034em;
+  text-wrap: balance;
+}
+
+.luxury-hero__title span {
+  display: block;
+}
+
+.luxury-hero__title span:nth-child(1) {
+  letter-spacing: -0.03em;
+}
+
+.luxury-hero__title span:nth-child(2) {
+  letter-spacing: -0.022em;
+}
+
+.luxury-hero__title span:nth-child(3) {
+  letter-spacing: -0.028em;
+}
+
+.luxury-hero__sculpture {
+  position: absolute;
+  bottom: clamp(-20rem, -34svh, -14rem);
+  left: 50%;
+  width: 115vw;
+  aspect-ratio: 43 / 24;
+  translate: -50% 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.luxury-hero__sculpture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+}
+
+.luxury-hero__sculpture--rear {
+  z-index: var(--layer-sculpture-rear);
+}
+
+.luxury-hero__consultation {
+  width: min(29rem, 86vw);
+  margin: clamp(1.5rem, 3vh, 2rem) auto 0;
+  text-align: center;
+}
+
+.luxury-hero__consultation p {
+  width: min(27rem, 100%);
+  margin: 0 auto 1.15rem;
+  color: var(--deep-blue);
+  font-size: clamp(0.76rem, 0.9vw, 0.88rem);
+  line-height: 1.65;
+  letter-spacing: 0.015em;
+}
+
+.luxury-hero__primary-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.35rem;
+  min-height: 3.2rem;
+  padding: 0.82rem 0.92rem 0.82rem 1.15rem;
+  border: 1px solid var(--navy);
+  border-radius: 2px;
+  color: var(--white);
+  background: var(--navy);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-decoration: none;
+}
+
+.luxury-hero__primary-action:hover {
+  color: var(--navy);
+  background: var(--white);
+}
+
+.luxury-header a:focus-visible,
+.luxury-header button:focus-visible,
+.luxury-hero a:focus-visible {
+  outline: 2px solid var(--sapphire);
+  outline-offset: 4px;
+}
+
+@media (max-width: 74.99rem) {
+  .luxury-header {
+    grid-template-columns: 1fr auto;
+  }
+
+  .luxury-header__desktop-nav,
+  .luxury-header__appointment {
+    display: none;
+  }
+
+  .luxury-header__menu-button {
+    display: inline-flex;
+    align-items: center;
+    justify-self: end;
+    min-height: 2.75rem;
+    padding: 0 0.2rem;
+    border: 0;
+    color: var(--deep-blue);
+    background: transparent;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    cursor: pointer;
+  }
+
+  .luxury-header__mobile-nav {
+    position: absolute;
+    z-index: var(--layer-menu);
+    top: 5.8rem;
+    right: clamp(1.5rem, 4vw, 3rem);
+    left: clamp(1.5rem, 4vw, 3rem);
+    display: grid;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    background: var(--white);
+  }
+
+  .luxury-header__mobile-nav a {
+    padding: 1rem 0.3rem;
+    border-bottom: 1px solid rgba(10, 45, 89, 0.1);
+    color: var(--deep-blue);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-decoration: none;
+  }
+
+  .luxury-header__mobile-nav a:last-child {
+    border-bottom: 0;
+  }
+
+  .luxury-header__mobile-appointment {
+    color: var(--white) !important;
+    background: var(--navy);
+  }
+
+  .luxury-hero__sculpture {
+    bottom: clamp(-19.5rem, -36svh, -15rem);
+    left: 50%;
+    width: 140vw;
+  }
+
+  .luxury-hero__title {
+    font-size: clamp(4.35rem, 8.8vw, 6.05rem);
+  }
+
+  .luxury-hero__consultation {
+    width: min(28rem, 82vw);
+  }
+}
+
+@media (max-width: 56.24rem) {
+  .luxury-header {
+    padding: 1.55rem clamp(1.25rem, 4vw, 2rem);
+  }
+
+  .luxury-hero__title-block {
+    top: clamp(7.2rem, 13.5vh, 8.4rem);
+    width: calc(100% - 2rem);
+  }
+
+  .luxury-hero__title {
+    font-size: clamp(4rem, 11.2vw, 5.45rem);
+    line-height: 0.8;
+  }
+
+  .luxury-hero__sculpture {
+    bottom: clamp(-12rem, -17svh, -8rem);
+    left: 50%;
+    width: 186vw;
+  }
+
+  .luxury-hero__consultation {
+    width: min(26rem, calc(100% - 2rem));
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .luxury-header__brand-name {
+    font-size: 1.18rem;
+  }
+
+  .luxury-hero__title-block {
+    top: clamp(7rem, 13vh, 8rem);
+  }
+
+  .luxury-hero__eyebrow {
+    margin-bottom: 1rem;
+    font-size: 0.56rem;
+    letter-spacing: 0.2em;
+  }
+
+  .luxury-hero__title {
+    font-size: clamp(3.25rem, 14.1vw, 4.25rem);
+    line-height: 0.83;
+    letter-spacing: -0.03em;
+  }
+
+  .luxury-hero__sculpture {
+    bottom: -12svh;
+    left: 50%;
+    width: 248vw;
+  }
+
+  .luxury-hero__consultation {
+    width: min(23rem, calc(100% - 1.5rem));
+    margin-top: 1.35rem;
+    text-align: center;
+  }
+
+  .luxury-hero__consultation p {
+    width: min(22rem, 100%);
+    margin: 0 auto 1rem;
+    font-size: 0.78rem;
+    line-height: 1.55;
+  }
+
+  .luxury-hero__primary-action {
+    min-height: 3.15rem;
+  }
+}
+
+@media (max-width: 22rem) {
+  .luxury-header {
+    padding-inline: 1rem;
+  }
+
+  .luxury-header__brand-descriptor {
+    display: none;
+  }
+
+  .luxury-hero__title-block {
+    width: calc(100% - 1rem);
+  }
+
+  .luxury-hero__title {
+    font-size: 3.12rem;
+  }
+
+  .luxury-hero__sculpture {
+    width: 270vw;
+  }
+
+  .luxury-hero__primary-action {
+    width: 100%;
+    gap: 0.75rem;
+    padding-inline: 0.9rem;
+    font-size: 0.57rem;
+  }
+}
