@@ -18,6 +18,11 @@ useHeroIntroMotion(heroElement)
     data-hero-intro="pending"
   >
     <div class="luxury-hero__atmosphere" aria-hidden="true" />
+    <div
+      class="luxury-hero__transition-atmosphere"
+      aria-hidden="true"
+      data-hero-transition="atmosphere"
+    />
 
     <LuxuryHeader />
 
@@ -42,7 +47,7 @@ useHeroIntroMotion(heroElement)
       </picture>
     </div>
 
-    <div class="luxury-hero__title-block">
+    <div class="luxury-hero__title-block" data-hero-transition="content">
       <p class="luxury-hero__eyebrow" data-hero-motion="eyebrow">
         DIGITAL PRECISION <span>·</span> HUMAN CARE
       </p>

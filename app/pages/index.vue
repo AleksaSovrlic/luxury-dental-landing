@@ -1,11 +1,28 @@
 <script setup lang="ts">
+import '~/assets/styles/transition.css'
 import LuxuryHero from '~/components/hero/LuxuryHero.vue'
 import TechnologySection from '~/components/technology/TechnologySection.vue'
+import { useHeroTechnologyTransition } from '~/composables/useHeroTechnologyTransition'
+
+const transitionRoot = ref<HTMLElement | null>(null)
+
+useHeroTechnologyTransition(transitionRoot)
 </script>
 
 <template>
   <main id="main-content">
-    <LuxuryHero />
-    <TechnologySection />
+    <div
+      ref="transitionRoot"
+      class="hero-technology-sequence"
+      data-hero-technology-sequence
+    >
+      <LuxuryHero />
+      <div
+        class="hero-technology-sequence__spacer"
+        data-hero-technology-spacer
+        aria-hidden="true"
+      />
+      <TechnologySection />
+    </div>
   </main>
 </template>

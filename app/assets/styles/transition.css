@@ -1,0 +1,58 @@
+.hero-technology-sequence {
+  position: relative;
+}
+
+.hero-technology-sequence__spacer {
+  height: 0;
+  pointer-events: none;
+}
+
+.luxury-hero__transition-atmosphere {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 58% 58% at 46% 49%, rgba(22, 76, 126, 0.18) 0%, transparent 72%),
+    linear-gradient(145deg, #020914 0%, #03101f 48%, #061a2e 72%, #020914 100%);
+  pointer-events: none;
+}
+
+@media (min-width: 64.0625rem) {
+  .hero-technology-sequence[data-hero-technology-transition='active'] .luxury-hero,
+  .hero-technology-sequence[data-hero-technology-transition='active'] .technology-scene {
+    isolation: auto;
+  }
+
+  .hero-technology-sequence[data-hero-technology-transition='active'] .technology-scene {
+    overflow: visible;
+    background: transparent;
+  }
+
+  .hero-technology-sequence[data-hero-technology-transition='active'] .technology-stage {
+    z-index: auto;
+  }
+
+  .hero-technology-sequence[data-hero-technology-transition='active'] .technology-backdrop {
+    z-index: 4;
+  }
+
+  .hero-technology-sequence[data-hero-technology-transition='active'] .technology-art {
+    z-index: 11;
+  }
+
+  .hero-technology-sequence[data-hero-technology-transition='active'] .technology-art__scrim {
+    position: absolute;
+    z-index: 12;
+    inset: -18svh -34vw;
+    display: block;
+    background: radial-gradient(ellipse 54% 48% at 50% 50%, rgba(2, 9, 20, 0.06), rgba(2, 9, 20, 0.72));
+    pointer-events: none;
+  }
+
+  .hero-technology-sequence[data-hero-technology-transition='active'] .technology-introduction,
+  .hero-technology-sequence[data-hero-technology-transition='active'] .technology-capabilities {
+    position: relative;
+    z-index: 21;
+  }
+}

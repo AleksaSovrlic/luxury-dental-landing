@@ -8,6 +8,8 @@ const RUNNING_CLASS = 'hero-intro-running'
 const RECOVERY_KEY = '__lumeraHeroIntroRecovery'
 const MASK_CLOSED = 'inset(100% 0% 0% 0%)'
 const MASK_OPEN = 'inset(0% 0% 0% 0%)'
+const TRANSITION_REQUEST_EVENT = 'lumera:hero-transition-request'
+const INTRO_COMPLETE_EVENT = 'lumera:hero-intro-complete'
 
 type HeroIntroRecovery = {
   cancel: () => void
@@ -36,6 +38,7 @@ export function useHeroIntroMotion(heroRef: Ref<HTMLElement | null>) {
   const removeRuntimeListeners = () => {
     reducedMotionQuery?.removeEventListener('change', handleReducedMotionChange)
     document.removeEventListener('visibilitychange', handleVisibilityChange)
+    heroElement?.removeEventListener(TRANSITION_REQUEST_EVENT, handleTransitionRequest)
   }
 
   const clearAnimatedProperties = () => {
@@ -62,7 +65,10 @@ export function useHeroIntroMotion(heroRef: Ref<HTMLElement | null>) {
     timeline?.kill()
     document.documentElement.classList.remove(PREPAINT_CLASS, RUNNING_CLASS)
     clearAnimatedProperties()
-    if (heroElement) heroElement.dataset.heroIntro = 'complete'
+    if (heroElement) {
+      heroElement.dataset.heroIntro = 'complete'
+      heroElement.dispatchEvent(new CustomEvent(INTRO_COMPLETE_EVENT))
+    }
     cancelSafetyRecovery()
     removeRuntimeListeners()
   }
@@ -96,6 +102,10 @@ export function useHeroIntroMotion(heroRef: Ref<HTMLElement | null>) {
     if (document.hidden && timeline?.isActive()) completeImmediately()
   }
 
+  function handleTransitionRequest() {
+    completeImmediately()
+  }
+
   onMounted(async () => {
     if (!import.meta.client) return
 
@@ -107,6 +117,7 @@ export function useHeroIntroMotion(heroRef: Ref<HTMLElement | null>) {
       return
     }
 
+    heroElement.addEventListener(TRANSITION_REQUEST_EVENT, handleTransitionRequest)
     reducedMotionQuery = window.matchMedia(REDUCED_MOTION_QUERY)
 
     const select = gsap.utils.selector(heroElement)
