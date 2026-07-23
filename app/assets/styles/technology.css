@@ -73,6 +73,10 @@
   user-select: none;
 }
 
+.technology-art__scrim {
+  display: none;
+}
+
 .technology-content {
   min-width: 0;
   max-width: 43.5rem;
@@ -177,7 +181,7 @@
   vector-effect: non-scaling-stroke;
 }
 
-@media (max-width: 60rem) {
+@media (max-width: 64rem) {
   .technology-scene {
     min-height: 0;
   }
@@ -185,56 +189,222 @@
   .technology-stage {
     display: block;
     min-height: 0;
-    padding: clamp(4rem, 9vw, 6rem) clamp(1.25rem, 5vw, 3rem);
-  }
-
-  .technology-backdrop {
-    background:
-      radial-gradient(ellipse 74% 38% at 50% 78%, rgba(21, 75, 124, 0.26) 0%, transparent 76%),
-      radial-gradient(ellipse 64% 32% at 62% 20%, rgba(24, 64, 103, 0.1) 0%, transparent 74%),
-      linear-gradient(154deg, #020914 0%, #041426 58%, #020914 100%);
   }
 
   .technology-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: clamp(2.5rem, 7vw, 4.5rem);
+    position: relative;
+    display: block;
     width: 100%;
+    min-height: max(44rem, 82svh);
+  }
+
+  .technology-art {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    isolation: isolate;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .technology-art__halo {
+    z-index: 0;
+    top: 50%;
+    left: 50%;
+  }
+
+  .technology-art__scrim {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    display: block;
+    pointer-events: none;
   }
 
   .technology-content {
-    grid-row: 1;
-    width: min(100%, 44rem);
+    position: relative;
+    z-index: 3;
+    width: min(100%, 56rem);
     max-width: none;
     margin-inline: auto;
     padding-block-start: 0;
   }
 
-  .technology-content__title {
-    font-size: clamp(2.75rem, 8.8vw, 5.4rem);
+  .technology-introduction {
+    position: relative;
+    margin-inline: auto;
+    text-align: center;
   }
 
-  .technology-art {
-    grid-row: 2;
-    min-height: clamp(22rem, 82vw, 42rem);
+  .technology-capabilities {
+    position: relative;
+    z-index: 3;
+  }
+}
+
+@media (min-width: 40.0625rem) and (max-width: 64rem) {
+  .technology-stage {
+    padding: clamp(4rem, 7vw, 5.5rem) clamp(2rem, 5vw, 3.5rem) clamp(5rem, 8vw, 7rem);
+  }
+
+  .technology-backdrop {
+    background:
+      radial-gradient(ellipse 62% 48% at 50% 46%, rgba(21, 75, 124, 0.27) 0%, transparent 76%),
+      linear-gradient(150deg, #020914 0%, #041426 50%, #020914 100%);
+  }
+
+  .technology-grid {
+    min-height: clamp(44rem, 72svh, 52rem);
+  }
+
+  .technology-art__halo {
+    width: min(38rem, 68vw);
+    height: min(31rem, 56vw);
+    filter: blur(3.5rem);
   }
 
   .technology-art__sculpture {
-    width: min(44rem, 92vw);
-    max-width: 100%;
+    z-index: 1;
+    width: clamp(27rem, 54vw, 35rem);
+    max-width: none;
     max-height: none;
     translate: 0;
   }
 
-  .technology-art__halo {
-    top: 50%;
-    left: 50%;
-    width: min(40rem, 86vw);
-    height: min(30rem, 62vw);
+  .technology-art__scrim {
+    background:
+      radial-gradient(ellipse 78% 34% at 50% 10%, rgba(2, 9, 20, 0.52) 0%, transparent 76%),
+      linear-gradient(180deg, rgba(2, 9, 20, 0.3) 0%, rgba(2, 9, 20, 0.09) 40%, rgba(2, 9, 20, 0.42) 100%);
   }
 
+  .technology-introduction {
+    width: min(70%, 38rem);
+  }
+
+  .technology-content__title {
+    font-size: clamp(3rem, 6.2vw, 4.5rem);
+  }
+
+  .technology-content__introduction {
+    width: min(34rem, 100%);
+    margin-inline: auto;
+    color: #bac7d5;
+    font-size: clamp(0.9rem, 1.6vw, 1rem);
+  }
+
+  .technology-capabilities {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: clamp(0.85rem, 2vw, 1.15rem);
+    margin-top: clamp(3.5rem, 6vw, 5rem);
+  }
+
+  .technology-capability {
+    min-height: clamp(8rem, 15vw, 9rem);
+    padding: clamp(1.35rem, 2.8vw, 1.75rem);
+  }
+
+  .technology-capability:last-child {
+    grid-column: 1 / -1;
+  }
 }
 
-@media (max-width: 32rem) {
+@media (max-width: 40rem) {
+  .technology-stage {
+    padding: 0;
+  }
+
+  .technology-backdrop {
+    background:
+      radial-gradient(ellipse 84% 42% at 50% 48%, rgba(22, 76, 126, 0.22) 0%, transparent 74%),
+      linear-gradient(180deg, #020914 0%, #041426 44%, #020914 100%);
+  }
+
+  .technology-grid {
+    box-sizing: border-box;
+    min-height: max(44rem, 82svh);
+    padding: clamp(3.5rem, 9svh, 5rem) clamp(1.25rem, 5.5vw, 2rem) clamp(4.5rem, 12vw, 6rem);
+  }
+
+  .technology-art__halo {
+    width: min(28rem, 100vw);
+    height: min(23rem, 82vw);
+    filter: blur(3rem);
+  }
+
+  .technology-art__sculpture {
+    z-index: 1;
+    width: clamp(20rem, 92vw, 23.5rem);
+    max-width: none;
+    max-height: none;
+    translate: 0;
+  }
+
+  .technology-art__scrim {
+    background:
+      radial-gradient(ellipse 88% 34% at 50% 8%, rgba(2, 9, 20, 0.58) 0%, transparent 78%),
+      linear-gradient(180deg, rgba(2, 9, 20, 0.34) 0%, rgba(2, 9, 20, 0.08) 34%, rgba(2, 9, 20, 0.22) 64%, rgba(2, 9, 20, 0.56) 100%);
+  }
+
+  .technology-content {
+    width: 100%;
+  }
+
+  .technology-introduction {
+    width: 100%;
+  }
+
+  .technology-content__title {
+    font-size: clamp(2.8rem, 12vw, 3.65rem);
+    line-height: 0.9;
+    letter-spacing: -0.03em;
+  }
+
+  .technology-content__title span {
+    white-space: nowrap;
+  }
+
+  .technology-content__introduction {
+    width: min(29rem, 100%);
+    margin: clamp(1.15rem, 3svh, 1.5rem) auto 0;
+    color: #c0cad6;
+    font-size: clamp(0.86rem, 3.6vw, 0.96rem);
+    line-height: 1.62;
+  }
+
+  .technology-capabilities {
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(0.8rem, 3vw, 1rem);
+    margin-top: clamp(3rem, 10vw, 4.5rem);
+  }
+
+  .technology-capability {
+    grid-template-columns: minmax(0, 1fr) clamp(4.25rem, 18vw, 5.25rem);
+    gap: clamp(0.9rem, 4vw, 1.35rem);
+    min-height: 0;
+    padding: clamp(1.3rem, 5vw, 1.6rem);
+    border-radius: 1rem;
+  }
+
+  .technology-capability h3 {
+    font-size: clamp(0.8rem, 3.5vw, 0.9rem);
+  }
+
+  .technology-capability p {
+    max-width: 24rem;
+    font-size: clamp(0.78rem, 3.35vw, 0.88rem);
+  }
+
+  .technology-capability__mark {
+    margin-inline-end: 0;
+    opacity: 0.3;
+  }
+}
+
+@media (max-width: 22rem) {
+  .technology-content__title {
+    font-size: clamp(2.7rem, 13.5vw, 3rem);
+  }
+
   .technology-capability {
     grid-template-columns: minmax(0, 1fr);
   }

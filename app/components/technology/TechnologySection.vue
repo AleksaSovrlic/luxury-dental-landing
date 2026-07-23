@@ -16,7 +16,7 @@ import '~/assets/styles/technology.css'
     />
 
     <div class="technology-stage" data-technology-stage>
-      <div class="technology-grid">
+      <div class="technology-grid" data-technology-intro-stage>
         <div class="technology-art" aria-hidden="true" data-technology-art>
           <div class="technology-art__halo" />
           <img
@@ -32,18 +32,21 @@ import '~/assets/styles/technology.css'
             draggable="false"
             data-technology-sculpture
           >
+          <div class="technology-art__scrim" data-technology-scrim />
         </div>
 
         <div class="technology-content" data-technology-content>
-          <h2 id="technology-title" class="technology-content__title">
-            <span>EVERY DETAIL,</span>
-            <span>PLANNED BEFORE</span>
-            <span>IT BEGINS.</span>
-          </h2>
+          <div class="technology-introduction" data-technology-introduction>
+            <h2 id="technology-title" class="technology-content__title">
+              <span>EVERY DETAIL,</span>
+              <span>PLANNED BEFORE</span>
+              <span>IT BEGINS.</span>
+            </h2>
 
-          <p class="technology-content__introduction">
-            From digital scans to considered smile planning, every decision is shaped with clarity before care begins.
-          </p>
+            <p class="technology-content__introduction">
+              From digital scans to considered smile planning, every decision is shaped with clarity before care begins.
+            </p>
+          </div>
 
           <div class="technology-capabilities" data-technology-capabilities>
             <article class="technology-capability">
