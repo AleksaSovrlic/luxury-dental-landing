@@ -11,7 +11,7 @@ let previousHtmlStyle: string | null = null
 const navigation = [
   { label: 'EXPERIENCE', href: '#experience' },
   { label: 'TREATMENTS', href: '#consultation' },
-  { label: 'TECHNOLOGY', href: '#consultation' },
+  { label: 'TECHNOLOGY', href: '#technology' },
   { label: 'CLINIC', href: '#consultation' },
   { label: 'CONTACT', href: '#consultation' },
 ]

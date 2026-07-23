@@ -1,0 +1,245 @@
+.technology-scene {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  min-height: max(58rem, 108svh);
+  color: #f4f6f8;
+  background: #020914;
+}
+
+.technology-backdrop {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 52% 58% at 27% 49%, rgba(21, 75, 124, 0.32) 0%, rgba(8, 37, 67, 0.16) 46%, transparent 76%),
+    radial-gradient(ellipse 43% 44% at 78% 30%, rgba(24, 64, 103, 0.13) 0%, transparent 72%),
+    linear-gradient(138deg, #020914 0%, #03101f 43%, #061a2e 67%, #020914 100%);
+  pointer-events: none;
+}
+
+.technology-stage {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100svh;
+  padding: clamp(5rem, 7svh, 7rem) clamp(2.5rem, 5vw, 5.5rem);
+}
+
+.technology-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(36rem, 1.08fr);
+  align-items: center;
+  gap: clamp(6rem, 8vw, 10rem);
+  width: min(100%, 100rem);
+  margin-inline: auto;
+}
+
+.technology-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: min(84svh, 49rem);
+}
+
+.technology-art__halo {
+  position: absolute;
+  top: 47%;
+  left: 55%;
+  width: min(43rem, 112%);
+  height: min(33rem, 68svh);
+  border-radius: 50%;
+  background: rgba(23, 82, 137, 0.2);
+  filter: blur(4rem);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.technology-art__sculpture {
+  position: relative;
+  display: block;
+  width: clamp(40rem, 45vw, 50rem);
+  max-width: none;
+  max-height: 86svh;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 2.5rem 4rem rgba(0, 5, 15, 0.38));
+  translate: -5% -3%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.technology-content {
+  min-width: 0;
+  max-width: 43.5rem;
+  padding-block-start: clamp(1.75rem, 3.5svh, 3rem);
+}
+
+.technology-content__title {
+  margin: 0;
+  color: #f4f6f8;
+  font-family: var(--font-display);
+  font-size: clamp(4rem, 4.7vw, 5.6rem);
+  font-weight: 400;
+  line-height: 0.9;
+  letter-spacing: -0.032em;
+  text-wrap: balance;
+}
+
+.technology-content__title span {
+  display: block;
+}
+
+.technology-content__introduction {
+  width: min(34.5rem, 100%);
+  margin: clamp(1.5rem, 2.8vh, 1.8rem) 0 0;
+  color: #afbdcc;
+  font-family: var(--font-sans);
+  font-size: clamp(0.92rem, 1vw, 1.04rem);
+  line-height: 1.68;
+  text-wrap: pretty;
+}
+
+.technology-capabilities {
+  display: grid;
+  gap: clamp(0.7rem, 1.2vh, 0.85rem);
+  margin-top: clamp(1.75rem, 3.5vh, 2.5rem);
+}
+
+.technology-capability {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(4.75rem, 7vw, 6.5rem);
+  align-items: center;
+  gap: clamp(1rem, 2vw, 1.75rem);
+  min-width: 0;
+  min-height: clamp(7.4rem, 13.5vh, 8.4rem);
+  padding: clamp(1.2rem, 2.2vw, 1.65rem) clamp(1.4rem, 2.5vw, 2rem);
+  overflow: hidden;
+  border: 1px solid rgba(161, 196, 229, 0.13);
+  border-radius: clamp(1rem, 1.15vw, 1.2rem);
+  background: linear-gradient(132deg, rgba(15, 46, 76, 0.7), rgba(4, 18, 34, 0.84));
+}
+
+.technology-capability::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 rgba(235, 245, 255, 0.05);
+  content: '';
+  pointer-events: none;
+}
+
+.technology-capability__copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.technology-capability h3 {
+  margin: 0 0 0.48rem;
+  color: #f1f5f8;
+  font-family: var(--font-sans);
+  font-size: clamp(0.82rem, 1vw, 0.96rem);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: 0.08em;
+}
+
+.technology-capability p {
+  max-width: 27rem;
+  margin: 0;
+  color: #99aabd;
+  font-family: var(--font-sans);
+  font-size: clamp(0.78rem, 0.9vw, 0.9rem);
+  line-height: 1.62;
+}
+
+.technology-capability__mark {
+  position: relative;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  margin-inline-end: 0.35rem;
+  color: #78a9d8;
+  opacity: 0.34;
+  pointer-events: none;
+}
+
+.technology-capability__mark path,
+.technology-capability__mark circle {
+  stroke: currentColor;
+  stroke-width: 1.15;
+  vector-effect: non-scaling-stroke;
+}
+
+@media (max-width: 60rem) {
+  .technology-scene {
+    min-height: 0;
+  }
+
+  .technology-stage {
+    display: block;
+    min-height: 0;
+    padding: clamp(4rem, 9vw, 6rem) clamp(1.25rem, 5vw, 3rem);
+  }
+
+  .technology-backdrop {
+    background:
+      radial-gradient(ellipse 74% 38% at 50% 78%, rgba(21, 75, 124, 0.26) 0%, transparent 76%),
+      radial-gradient(ellipse 64% 32% at 62% 20%, rgba(24, 64, 103, 0.1) 0%, transparent 74%),
+      linear-gradient(154deg, #020914 0%, #041426 58%, #020914 100%);
+  }
+
+  .technology-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(2.5rem, 7vw, 4.5rem);
+    width: 100%;
+  }
+
+  .technology-content {
+    grid-row: 1;
+    width: min(100%, 44rem);
+    max-width: none;
+    margin-inline: auto;
+    padding-block-start: 0;
+  }
+
+  .technology-content__title {
+    font-size: clamp(2.75rem, 8.8vw, 5.4rem);
+  }
+
+  .technology-art {
+    grid-row: 2;
+    min-height: clamp(22rem, 82vw, 42rem);
+  }
+
+  .technology-art__sculpture {
+    width: min(44rem, 92vw);
+    max-width: 100%;
+    max-height: none;
+    translate: 0;
+  }
+
+  .technology-art__halo {
+    top: 50%;
+    left: 50%;
+    width: min(40rem, 86vw);
+    height: min(30rem, 62vw);
+  }
+
+}
+
+@media (max-width: 32rem) {
+  .technology-capability {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .technology-capability__mark {
+    display: none;
+  }
+}
