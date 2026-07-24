@@ -2,9 +2,12 @@ import { gsap } from 'gsap'
 import { nextTick, onBeforeUnmount, onMounted, type Ref } from 'vue'
 
 const DESKTOP_QUERY = '(min-width: 1025px)'
+const TABLET_QUERY = '(min-width: 641px) and (max-width: 1024px)'
 const MOBILE_QUERY = '(max-width: 640px)'
-const MOBILE_HANDOFF_RUNWAY = 16
+const LAYERED_HANDOFF_RUNWAY = 16
 const MOBILE_SCROLL_LENGTH = 2.1
+const TABLET_SCROLL_LENGTH_PORTRAIT = 1.82
+const TABLET_SCROLL_LENGTH_LANDSCAPE = 1.7
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 const INTRO_REQUEST_EVENT = 'lumera:hero-transition-request'
 const INTRO_COMPLETE_EVENT = 'lumera:hero-intro-complete'
@@ -23,6 +26,8 @@ type PreparedTransitionAssets = {
   bridgeReady: boolean
 }
 
+type LayeredTransitionMode = 'mobile' | 'tablet'
+
 export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
   let rootElement: HTMLElement | null = null
   let heroElement: HTMLElement | null = null
@@ -31,7 +36,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
   let destroyed = false
   let introReady = false
   let transitionInitialized = false
-  let pendingMobileTechnologyAnchor = false
+  let pendingLayeredTechnologyAnchor = false
   let removeTechnologyAnchorListener = () => {}
 
   const requestIntroCompletion = () => {
@@ -580,9 +585,13 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
     }
   }
 
-  const setupMobileTransition = (useBridge: boolean): (() => void) => {
+  const setupLayeredTransition = (
+    mode: LayeredTransitionMode,
+    useBridge: boolean,
+  ): (() => void) => {
     if (!rootElement || !heroElement || !scrollTrigger) return () => {}
 
+    const isMobile = mode === 'mobile'
     const select = gsap.utils.selector(rootElement)
     const heroContent = select('[data-hero-transition="content"]')
     const lightArt = select('[data-hero-motion="sculpture"]')
@@ -624,7 +633,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
       && (!useBridge || (bridgeLayer.length === 1 && bridgeSculpture.length === 1))
 
     if (!targetsAreValid) {
-      return useBridge ? setupMobileTransition(false) : () => {}
+      return useBridge ? setupLayeredTransition(mode, false) : () => {}
     }
 
     const heroContentElement = heroContent[0] as HTMLElement
@@ -646,7 +655,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
     const technologyCapabilitiesElement = technologyCapabilities[0] as HTMLElement
 
     rootElement.dataset.heroTechnologyTransition = 'active'
-    rootElement.dataset.heroTechnologyMode = 'mobile'
+    rootElement.dataset.heroTechnologyMode = mode
     scrollTrigger.getById(TRIGGER_ID)?.kill(true)
 
     let timeline: gsap.core.Timeline | undefined
@@ -666,7 +675,14 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
         let anchorAlignmentFrame = 0
         let transitionSceneLocked = false
 
-        const getScrollDistance = () => stableViewportHeight * MOBILE_SCROLL_LENGTH
+        const getScrollDistance = () => {
+          if (isMobile) return stableViewportHeight * MOBILE_SCROLL_LENGTH
+
+          const scrollLength = stableViewportWidth > stableViewportHeight
+            ? TABLET_SCROLL_LENGTH_LANDSCAPE
+            : TABLET_SCROLL_LENGTH_PORTRAIT
+          return stableViewportHeight * scrollLength
+        }
         const getSpacerHeight = () => Math.max(
           0,
           getScrollDistance() - heroElement!.offsetHeight,
@@ -675,7 +691,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
         const applyLayoutCompensation = () => {
           gsap.set(transitionSpacerElement, { height: getSpacerHeight() })
           gsap.set(technologySectionElement, {
-            minHeight: stableViewportHeight + MOBILE_HANDOFF_RUNWAY,
+            minHeight: stableViewportHeight + LAYERED_HANDOFF_RUNWAY,
           })
         }
 
@@ -728,17 +744,24 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
 
         let geometry = snapshotGeometry()
 
-        const getLightDestination = () => ({
-          x: geometry.darkCenter.x
-            - (geometry.lightArt.left + geometry.lightArt.width / 2),
-          y: geometry.darkCenter.y
-            - (geometry.lightArt.top + geometry.lightArt.height / 2),
-          scale: gsap.utils.clamp(
-            0.72,
-            0.94,
-            (darkSculptureElement.offsetWidth / geometry.lightArt.width) * 0.94,
-          ),
-        })
+        const getLightDestination = () => {
+          const scaleRatio = darkSculptureElement.offsetWidth / geometry.lightArt.width
+          const isLandscape = stableViewportWidth > stableViewportHeight
+
+          return {
+            x: geometry.darkCenter.x
+              - (geometry.lightArt.left + geometry.lightArt.width / 2),
+            y: geometry.darkCenter.y
+              - (geometry.lightArt.top + geometry.lightArt.height / 2),
+            scale: isMobile
+              ? gsap.utils.clamp(0.72, 0.94, scaleRatio * 0.94)
+              : gsap.utils.clamp(
+                  isLandscape ? 0.5 : 0.56,
+                  isLandscape ? 0.74 : 0.8,
+                  scaleRatio * 1.06,
+                ),
+          }
+        }
 
         const getBridgeApproach = () => {
           const lightDestination = getLightDestination()
@@ -752,11 +775,9 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
         const applyBridgeGeometry = () => {
           if (!useBridge || !bridgeLayerElement || !bridgeSculptureElement) return
 
-          const width = gsap.utils.clamp(
-            420,
-            600,
-            darkSculptureElement.offsetWidth * 1.35,
-          )
+          const width = isMobile
+            ? gsap.utils.clamp(420, 600, darkSculptureElement.offsetWidth * 1.35)
+            : gsap.utils.clamp(520, 760, darkSculptureElement.offsetWidth * 1.25)
 
           gsap.set(bridgeLayerElement, {
             position: 'fixed',
@@ -782,16 +803,18 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
           gsap.set(technologyBackdropElement, {
             clearProps: 'position,inset,top,right,bottom,left,width,height,zIndex',
           })
-          gsap.set([
+          const fixedTechnologyElements = [
             technologyArtElement,
             technologyIntroductionElement,
             technologyCapabilitiesElement,
-          ], {
+          ]
+          gsap.set(fixedTechnologyElements, {
             clearProps: 'position,inset,top,right,bottom,left,width,height,maxWidth,margin,zIndex',
           })
           gsap.set(technologyContentElement, {
             clearProps: 'zIndex',
           })
+
           if (bridgeLayerElement) {
             gsap.set(bridgeLayerElement, {
               clearProps: 'position,inset,top,right,bottom,left,width,height,display,zIndex',
@@ -960,7 +983,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
             end: () => `+=${getScrollDistance()}`,
             pin: heroElement,
             pinSpacing: false,
-            scrub: 0.34,
+            scrub: isMobile ? 0.34 : 0.4,
             anticipatePin: 1,
             invalidateOnRefresh: true,
             onRefreshInit: () => {
@@ -994,6 +1017,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
           },
         })
 
+        if (isMobile) {
         timeline
           .fromTo(technologyBackdropElement, {
             opacity: 0,
@@ -1140,11 +1164,158 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
             ease: 'power3.out',
           }, 0.98)
 
+        } else {
+          timeline
+            .fromTo(technologyBackdropElement, {
+              opacity: 0,
+            }, {
+              opacity: 1,
+              duration: 0.5,
+            }, 0.05)
+            .to(heroContentElement, {
+              opacity: 0,
+              y: -30,
+              scale: 0.996,
+              duration: 0.18,
+              ease: 'power3.in',
+            }, 0.01)
+            .to(heroAtmosphereElement, {
+              opacity: 0,
+              duration: 0.36,
+            }, 0.04)
+            .to(transitionAtmosphereElement, {
+              opacity: 1,
+              duration: 0.42,
+            }, 0.05)
+            .to(lightArtElement, {
+              x: () => getLightDestination().x,
+              y: () => getLightDestination().y,
+              scale: () => getLightDestination().scale,
+              rotation: -0.3,
+              transformOrigin: '50% 50%',
+              duration: 0.44,
+              ease: 'power2.inOut',
+            }, 0.06)
+            .fromTo(darkSculptureElement, {
+              scale: 0.94,
+              rotation: 0.25,
+              transformOrigin: '50% 50%',
+            }, {
+              scale: 1,
+              rotation: 0,
+              duration: 0.48,
+              ease: 'power2.out',
+            }, 0.22)
+
+          if (useBridge && bridgeSculptureElement) {
+            timeline
+              .to(lightArtElement, {
+                opacity: 0,
+                duration: 0.28,
+                ease: 'sine.inOut',
+              }, 0.18)
+              .fromTo(bridgeSculptureElement, {
+                opacity: 0,
+                x: () => getBridgeApproach().x,
+                y: () => getBridgeApproach().y,
+                scale: 1.035,
+                rotation: -0.25,
+              }, {
+                opacity: 1,
+                x: 0,
+                y: 0,
+                scale: 1,
+                rotation: 0,
+                duration: 0.2,
+                ease: 'sine.inOut',
+              }, 0.21)
+              .to(bridgeSculptureElement, {
+                opacity: 0,
+                scale: 0.96,
+                rotation: 0.18,
+                duration: 0.24,
+                ease: 'sine.inOut',
+              }, 0.39)
+              .fromTo(darkSculptureElement, {
+                opacity: 0,
+              }, {
+                opacity: 1,
+                duration: 0.25,
+                ease: 'sine.inOut',
+              }, 0.4)
+          } else {
+            timeline
+              .to(lightArtElement, {
+                opacity: 0,
+                duration: 0.3,
+                ease: 'sine.inOut',
+              }, 0.19)
+              .fromTo(darkSculptureElement, {
+                opacity: 0,
+              }, {
+                opacity: 1,
+                duration: 0.34,
+                ease: 'sine.inOut',
+              }, 0.27)
+          }
+
+          timeline
+            .fromTo(technologyHaloElement, {
+              opacity: 0,
+            }, {
+              opacity: 1,
+              duration: 0.34,
+              ease: 'power1.inOut',
+            }, 0.31)
+            .to(darkSculptureElement, {
+              opacity: 0.46,
+              duration: 0.2,
+              ease: 'sine.inOut',
+            }, 0.66)
+            .fromTo(technologyScrimElement, {
+              opacity: 0,
+            }, {
+              opacity: 1,
+              duration: 0.2,
+              ease: 'power2.out',
+            }, 0.66)
+            .fromTo(technologyTitleLines, {
+              opacity: 0,
+              yPercent: 18,
+              clipPath: 'inset(100% 0% 0% 0%)',
+            }, {
+              opacity: 1,
+              yPercent: 0,
+              clipPath: 'inset(0% 0% 0% 0%)',
+              duration: 0.2,
+              stagger: 0.035,
+              ease: 'power3.out',
+            }, 0.72)
+            .fromTo(technologyCopyElement, {
+              opacity: 0,
+              y: 12,
+            }, {
+              opacity: 1,
+              y: 0,
+              duration: 0.18,
+              ease: 'power2.out',
+            }, 0.84)
+            .fromTo(technologyCapabilityItems, {
+              opacity: 0,
+              y: 12,
+            }, {
+              opacity: 1,
+              y: 0,
+              duration: 0.12,
+              stagger: 0.03,
+              ease: 'power3.out',
+            }, 0.9)
+        }
         timeline.scrollTrigger?.refresh()
-        if (pendingMobileTechnologyAnchor && timeline.scrollTrigger) {
+        if (pendingLayeredTechnologyAnchor && timeline.scrollTrigger) {
           anchorAlignmentFrame = requestAnimationFrame(() => {
             if (!timeline?.scrollTrigger) return
-            pendingMobileTechnologyAnchor = false
+            pendingLayeredTechnologyAnchor = false
             window.scrollTo({ top: timeline.scrollTrigger.end, behavior: 'auto' })
           })
         }
@@ -1155,7 +1326,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
       releaseTransitionScene()
       rootElement.removeAttribute('data-hero-technology-transition')
       rootElement.removeAttribute('data-hero-technology-mode')
-      return useBridge ? setupMobileTransition(false) : () => {}
+      return useBridge ? setupLayeredTransition(mode, false) : () => {}
     }
 
     return () => {
@@ -1175,13 +1346,15 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
     matchMediaContext = gsap.matchMedia()
     matchMediaContext.add({
       desktop: DESKTOP_QUERY,
+      tablet: TABLET_QUERY,
       mobile: MOBILE_QUERY,
       reduce: REDUCED_MOTION_QUERY,
     }, (context) => {
       const desktop = Boolean(context.conditions?.desktop)
+      const tablet = Boolean(context.conditions?.tablet)
       const mobile = Boolean(context.conditions?.mobile)
 
-      if (context.conditions?.reduce || (!desktop && !mobile)) return
+      if (context.conditions?.reduce || (!desktop && !tablet && !mobile)) return
 
       let disposed = false
       let cleanup = () => {}
@@ -1206,10 +1379,12 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
 
           if (desktop) {
             cleanup = setupDesktopTransition(bridgeReady)
+          } else if (tablet && darkReady) {
+            cleanup = setupLayeredTransition('tablet', bridgeReady)
           } else if (mobile && darkReady) {
-            cleanup = setupMobileTransition(bridgeReady)
-          } else if (mobile) {
-            pendingMobileTechnologyAnchor = false
+            cleanup = setupLayeredTransition('mobile', bridgeReady)
+          } else if (tablet || mobile) {
+            pendingLayeredTechnologyAnchor = false
           }
 
           requestAnimationFrame(() => scrollTrigger?.refresh())
@@ -1218,15 +1393,15 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
           if (!disposed && !destroyed && desktop) {
             cleanup = setupDesktopTransition(false)
             requestAnimationFrame(() => scrollTrigger?.refresh())
-          } else if (mobile) {
-            pendingMobileTechnologyAnchor = false
+          } else if (tablet || mobile) {
+            pendingLayeredTechnologyAnchor = false
           }
         })
 
       return () => {
         disposed = true
         assetPreparationController.abort()
-        if (mobile) pendingMobileTechnologyAnchor = false
+        if (tablet || mobile) pendingLayeredTechnologyAnchor = false
         cleanup()
         for (const { image, state } of originalAssetStates) {
           restoreAssetState(image, state)
@@ -1261,11 +1436,13 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
       const target = event.target
       if (!(target instanceof Element)) return
       if (!target.closest<HTMLAnchorElement>('a[href="#technology"]')) return
-      if (!window.matchMedia(MOBILE_QUERY).matches) return
+      const layeredViewport = window.matchMedia(MOBILE_QUERY).matches
+        || window.matchMedia(TABLET_QUERY).matches
+      if (!layeredViewport) return
       if (window.matchMedia(REDUCED_MOTION_QUERY).matches) return
       if (scrollTrigger?.getById(TRIGGER_ID)) return
 
-      pendingMobileTechnologyAnchor = true
+      pendingLayeredTechnologyAnchor = true
       requestIntroCompletion()
     }
 
@@ -1276,10 +1453,13 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
 
     if (
       window.location.hash === '#technology'
-      && window.matchMedia(MOBILE_QUERY).matches
+      && (
+        window.matchMedia(MOBILE_QUERY).matches
+        || window.matchMedia(TABLET_QUERY).matches
+      )
       && !window.matchMedia(REDUCED_MOTION_QUERY).matches
     ) {
-      pendingMobileTechnologyAnchor = true
+      pendingLayeredTechnologyAnchor = true
     }
 
     if (heroElement.dataset.heroIntro === 'complete') {
