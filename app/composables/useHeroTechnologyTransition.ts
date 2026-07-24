@@ -36,6 +36,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
   let destroyed = false
   let introReady = false
   let transitionInitialized = false
+  let pendingDesktopTechnologyAnchor = false
   let pendingLayeredTechnologyAnchor = false
   let removeTechnologyAnchorListener = () => {}
 
@@ -233,6 +234,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
       const getScrollDistance = () => heroElement!.offsetHeight * timing.scrollLength
       const getSpacerHeight = () => getScrollDistance() - heroElement!.offsetHeight
       let transitionSceneLocked = false
+      let pageShowRefreshFrame = 0
 
       const applyLayoutCompensation = () => {
         gsap.set(transitionSpacerElement, { height: getSpacerHeight() })
@@ -384,7 +386,22 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
         clearFixedSceneProperties()
       }
 
-      releaseTransitionScene = clearFixedSceneProperties
+      const handlePageShow = (event: PageTransitionEvent) => {
+        if (!event.persisted) return
+
+        cancelAnimationFrame(pageShowRefreshFrame)
+        pageShowRefreshFrame = requestAnimationFrame(() => {
+          pageShowRefreshFrame = 0
+          scrollTrigger?.refresh()
+        })
+      }
+
+      releaseTransitionScene = () => {
+        window.removeEventListener('pageshow', handlePageShow)
+        cancelAnimationFrame(pageShowRefreshFrame)
+        clearFixedSceneProperties()
+      }
+      window.addEventListener('pageshow', handlePageShow, { passive: true })
       applyLayoutCompensation()
       applyBridgeGeometry()
 
@@ -1358,6 +1375,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
 
       let disposed = false
       let cleanup = () => {}
+      let initializationRefreshFrame = 0
       const assetPreparationController = new AbortController()
       const darkImage = rootElement?.querySelector<HTMLImageElement>('[data-technology-sculpture]')
       const bridgeImage = rootElement?.querySelector<HTMLImageElement>('[data-hero-transition-bridge]')
@@ -1373,34 +1391,51 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
         image.setAttribute('fetchpriority', 'high')
       }
 
+      const schedulePostInitializationRefresh = (alignDesktopAnchor = false) => {
+        cancelAnimationFrame(initializationRefreshFrame)
+        initializationRefreshFrame = requestAnimationFrame(() => {
+          initializationRefreshFrame = 0
+          if (disposed || destroyed) return
+
+          scrollTrigger?.refresh()
+          if (!alignDesktopAnchor || !pendingDesktopTechnologyAnchor) return
+
+          const trigger = scrollTrigger?.getById(TRIGGER_ID)
+          pendingDesktopTechnologyAnchor = false
+          if (trigger) window.scrollTo({ top: trigger.end, behavior: 'auto' })
+        })
+      }
+
       prepareTransitionAssets(assetPreparationController.signal)
         .then(({ darkReady, bridgeReady }) => {
           if (disposed || destroyed) return
 
-          if (desktop) {
+          if (desktop && darkReady) {
             cleanup = setupDesktopTransition(bridgeReady)
           } else if (tablet && darkReady) {
             cleanup = setupLayeredTransition('tablet', bridgeReady)
           } else if (mobile && darkReady) {
             cleanup = setupLayeredTransition('mobile', bridgeReady)
+          } else if (desktop) {
+            pendingDesktopTechnologyAnchor = false
           } else if (tablet || mobile) {
             pendingLayeredTechnologyAnchor = false
           }
 
-          requestAnimationFrame(() => scrollTrigger?.refresh())
+          schedulePostInitializationRefresh(desktop && darkReady)
         })
         .catch(() => {
-          if (!disposed && !destroyed && desktop) {
-            cleanup = setupDesktopTransition(false)
-            requestAnimationFrame(() => scrollTrigger?.refresh())
-          } else if (tablet || mobile) {
-            pendingLayeredTechnologyAnchor = false
-          }
+          if (disposed || destroyed) return
+
+          if (desktop) pendingDesktopTechnologyAnchor = false
+          if (tablet || mobile) pendingLayeredTechnologyAnchor = false
         })
 
       return () => {
         disposed = true
         assetPreparationController.abort()
+        cancelAnimationFrame(initializationRefreshFrame)
+        if (desktop) pendingDesktopTechnologyAnchor = false
         if (tablet || mobile) pendingLayeredTechnologyAnchor = false
         cleanup()
         for (const { image, state } of originalAssetStates) {
@@ -1436,13 +1471,15 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
       const target = event.target
       if (!(target instanceof Element)) return
       if (!target.closest<HTMLAnchorElement>('a[href="#technology"]')) return
+      const desktopViewport = window.matchMedia(DESKTOP_QUERY).matches
       const layeredViewport = window.matchMedia(MOBILE_QUERY).matches
         || window.matchMedia(TABLET_QUERY).matches
-      if (!layeredViewport) return
+      if (!desktopViewport && !layeredViewport) return
       if (window.matchMedia(REDUCED_MOTION_QUERY).matches) return
       if (scrollTrigger?.getById(TRIGGER_ID)) return
 
-      pendingLayeredTechnologyAnchor = true
+      if (desktopViewport) pendingDesktopTechnologyAnchor = true
+      else pendingLayeredTechnologyAnchor = true
       requestIntroCompletion()
     }
 
@@ -1453,13 +1490,16 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
 
     if (
       window.location.hash === '#technology'
-      && (
-        window.matchMedia(MOBILE_QUERY).matches
-        || window.matchMedia(TABLET_QUERY).matches
-      )
       && !window.matchMedia(REDUCED_MOTION_QUERY).matches
     ) {
-      pendingLayeredTechnologyAnchor = true
+      if (window.matchMedia(DESKTOP_QUERY).matches) {
+        pendingDesktopTechnologyAnchor = true
+      } else if (
+        window.matchMedia(MOBILE_QUERY).matches
+        || window.matchMedia(TABLET_QUERY).matches
+      ) {
+        pendingLayeredTechnologyAnchor = true
+      }
     }
 
     if (heroElement.dataset.heroIntro === 'complete') {
