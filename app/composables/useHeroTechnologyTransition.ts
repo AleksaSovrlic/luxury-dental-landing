@@ -31,6 +31,8 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
   let destroyed = false
   let introReady = false
   let transitionInitialized = false
+  let pendingMobileTechnologyAnchor = false
+  let removeTechnologyAnchorListener = () => {}
 
   const requestIntroCompletion = () => {
     if (heroElement?.dataset.heroIntro !== 'complete') {
@@ -53,7 +55,9 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
     initializeResponsiveTransition()
   }
 
-  const prepareTransitionAssets = async (): Promise<PreparedTransitionAssets> => {
+  const prepareTransitionAssets = async (
+    signal?: AbortSignal,
+  ): Promise<PreparedTransitionAssets> => {
     if (!rootElement) return { darkReady: false, bridgeReady: false }
 
     const darkSculpture = rootElement.querySelector<HTMLImageElement>('[data-technology-sculpture]')
@@ -61,17 +65,26 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
     const bridgeSculpture = rootElement.querySelector<HTMLImageElement>('[data-hero-transition-bridge]')
 
     const prepareImage = async (image: HTMLImageElement | null) => {
-      if (!image) return false
+      if (!image || signal?.aborted) return false
 
       if (!image.complete) {
         await new Promise<void>((resolve) => {
-          image.addEventListener('load', () => resolve(), { once: true })
-          image.addEventListener('error', () => resolve(), { once: true })
+          const finish = () => {
+            image.removeEventListener('load', finish)
+            image.removeEventListener('error', finish)
+            signal?.removeEventListener('abort', finish)
+            resolve()
+          }
+
+          image.addEventListener('load', finish, { once: true })
+          image.addEventListener('error', finish, { once: true })
+          signal?.addEventListener('abort', finish, { once: true })
         })
       }
 
+      if (signal?.aborted) return false
       await image.decode().catch(() => undefined)
-      return image.naturalWidth > 0 && image.naturalHeight > 0
+      return !signal?.aborted && image.naturalWidth > 0 && image.naturalHeight > 0
     }
 
     const fontPromise = document.fonts?.ready ?? Promise.resolve()
@@ -649,6 +662,8 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
         let stableViewportWidth = window.innerWidth
         let geometryRefreshRequested = false
         let resizeFrame = 0
+        let resizeSettleFrame = 0
+        let anchorAlignmentFrame = 0
         let transitionSceneLocked = false
 
         const getScrollDistance = () => stableViewportHeight * MOBILE_SCROLL_LENGTH
@@ -888,24 +903,52 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
           clearFixedSceneProperties()
         }
 
-        const handleViewportResize = () => {
-          if (Math.abs(window.innerWidth - stableViewportWidth) < 2) return
+        const scheduleGeometryRefresh = (force = false) => {
+          const widthChanged = Math.abs(window.innerWidth - stableViewportWidth) >= 2
+          const refreshPending = resizeFrame !== 0 || resizeSettleFrame !== 0
 
-          stableViewportWidth = window.innerWidth
-          stableViewportHeight = currentViewportHeight()
-          geometryRefreshRequested = true
+          if (!force && !widthChanged && !refreshPending) return
+
           cancelAnimationFrame(resizeFrame)
-          resizeFrame = requestAnimationFrame(() => scrollTrigger?.refresh())
+          cancelAnimationFrame(resizeSettleFrame)
+          resizeFrame = requestAnimationFrame(() => {
+            resizeFrame = 0
+            resizeSettleFrame = requestAnimationFrame(() => {
+              resizeSettleFrame = 0
+              stableViewportWidth = window.innerWidth
+              stableViewportHeight = currentViewportHeight()
+              geometryRefreshRequested = true
+              scrollTrigger?.refresh()
+            })
+          })
+        }
+
+        const handleViewportResize = () => {
+          scheduleGeometryRefresh()
+        }
+
+        const handleOrientationChange = () => {
+          scheduleGeometryRefresh(true)
+        }
+
+        const handlePageShow = (event: PageTransitionEvent) => {
+          if (event.persisted) scheduleGeometryRefresh(true)
         }
 
         releaseTransitionScene = () => {
           window.removeEventListener('resize', handleViewportResize)
+          window.removeEventListener('orientationchange', handleOrientationChange)
+          window.removeEventListener('pageshow', handlePageShow)
           cancelAnimationFrame(resizeFrame)
+          cancelAnimationFrame(resizeSettleFrame)
+          cancelAnimationFrame(anchorAlignmentFrame)
           clearFixedSceneProperties()
           gsap.set(technologySectionElement, { clearProps: 'minHeight' })
         }
 
         window.addEventListener('resize', handleViewportResize, { passive: true })
+        window.addEventListener('orientationchange', handleOrientationChange, { passive: true })
+        window.addEventListener('pageshow', handlePageShow, { passive: true })
         applyLayoutCompensation()
 
         timeline = gsap.timeline({
@@ -1098,6 +1141,13 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
           }, 0.98)
 
         timeline.scrollTrigger?.refresh()
+        if (pendingMobileTechnologyAnchor && timeline.scrollTrigger) {
+          anchorAlignmentFrame = requestAnimationFrame(() => {
+            if (!timeline?.scrollTrigger) return
+            pendingMobileTechnologyAnchor = false
+            window.scrollTo({ top: timeline.scrollTrigger.end, behavior: 'auto' })
+          })
+        }
       }, rootElement)
     } catch {
       timeline?.kill()
@@ -1135,6 +1185,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
 
       let disposed = false
       let cleanup = () => {}
+      const assetPreparationController = new AbortController()
       const darkImage = rootElement?.querySelector<HTMLImageElement>('[data-technology-sculpture]')
       const bridgeImage = rootElement?.querySelector<HTMLImageElement>('[data-hero-transition-bridge]')
       const transitionImages = [darkImage, bridgeImage]
@@ -1149,7 +1200,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
         image.setAttribute('fetchpriority', 'high')
       }
 
-      prepareTransitionAssets()
+      prepareTransitionAssets(assetPreparationController.signal)
         .then(({ darkReady, bridgeReady }) => {
           if (disposed || destroyed) return
 
@@ -1157,6 +1208,8 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
             cleanup = setupDesktopTransition(bridgeReady)
           } else if (mobile && darkReady) {
             cleanup = setupMobileTransition(bridgeReady)
+          } else if (mobile) {
+            pendingMobileTechnologyAnchor = false
           }
 
           requestAnimationFrame(() => scrollTrigger?.refresh())
@@ -1165,11 +1218,15 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
           if (!disposed && !destroyed && desktop) {
             cleanup = setupDesktopTransition(false)
             requestAnimationFrame(() => scrollTrigger?.refresh())
+          } else if (mobile) {
+            pendingMobileTechnologyAnchor = false
           }
         })
 
       return () => {
         disposed = true
+        assetPreparationController.abort()
+        if (mobile) pendingMobileTechnologyAnchor = false
         cleanup()
         for (const { image, state } of originalAssetStates) {
           restoreAssetState(image, state)
@@ -1200,6 +1257,31 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
     scrollTrigger = scrollTriggerModule.ScrollTrigger
     gsap.registerPlugin(scrollTrigger)
 
+    const handleTechnologyAnchorClick = (event: MouseEvent) => {
+      const target = event.target
+      if (!(target instanceof Element)) return
+      if (!target.closest<HTMLAnchorElement>('a[href="#technology"]')) return
+      if (!window.matchMedia(MOBILE_QUERY).matches) return
+      if (window.matchMedia(REDUCED_MOTION_QUERY).matches) return
+      if (scrollTrigger?.getById(TRIGGER_ID)) return
+
+      pendingMobileTechnologyAnchor = true
+      requestIntroCompletion()
+    }
+
+    document.addEventListener('click', handleTechnologyAnchorClick)
+    removeTechnologyAnchorListener = () => {
+      document.removeEventListener('click', handleTechnologyAnchorClick)
+    }
+
+    if (
+      window.location.hash === '#technology'
+      && window.matchMedia(MOBILE_QUERY).matches
+      && !window.matchMedia(REDUCED_MOTION_QUERY).matches
+    ) {
+      pendingMobileTechnologyAnchor = true
+    }
+
     if (heroElement.dataset.heroIntro === 'complete') {
       introReady = true
     } else {
@@ -1214,6 +1296,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
   onBeforeUnmount(() => {
     destroyed = true
     removeReadinessListeners()
+    removeTechnologyAnchorListener()
     matchMediaContext?.revert()
     scrollTrigger?.getById(TRIGGER_ID)?.kill(true)
     rootElement?.removeAttribute('data-hero-technology-transition')
