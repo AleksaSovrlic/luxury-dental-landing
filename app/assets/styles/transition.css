@@ -18,6 +18,26 @@
   pointer-events: none;
 }
 
+.luxury-hero__bridge {
+  position: absolute;
+  z-index: 11;
+  inset: 0;
+  display: none;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.luxury-hero__bridge img {
+  position: absolute;
+  display: block;
+  max-width: none;
+  height: auto;
+  opacity: 0;
+  transform-origin: 50.25% 48.44%;
+  pointer-events: none;
+  user-select: none;
+}
+
 @media (min-width: 64.0625rem) {
   .hero-technology-sequence[data-hero-technology-transition='active'] .luxury-hero,
   .hero-technology-sequence[data-hero-technology-transition='active'] .technology-scene {

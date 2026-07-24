@@ -47,6 +47,24 @@ useHeroIntroMotion(heroElement)
       </picture>
     </div>
 
+    <div
+      class="luxury-hero__bridge"
+      aria-hidden="true"
+      data-hero-transition="bridge"
+    >
+      <img
+        src="/media/transition/sculpture-bridge.webp"
+        alt=""
+        width="1800"
+        height="1800"
+        loading="lazy"
+        decoding="async"
+        fetchpriority="low"
+        draggable="false"
+        data-hero-transition-bridge
+      >
+    </div>
+
     <div class="luxury-hero__title-block" data-hero-transition="content">
       <p class="luxury-hero__eyebrow" data-hero-motion="eyebrow">
         DIGITAL PRECISION <span>·</span> HUMAN CARE

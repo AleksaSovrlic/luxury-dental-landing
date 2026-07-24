@@ -15,6 +15,10 @@ type AssetState = {
   fetchPriority: string | null
 }
 
+type PreparedDesktopAssets = {
+  bridgeReady: boolean
+}
+
 export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
   let rootElement: HTMLElement | null = null
   let heroElement: HTMLElement | null = null
@@ -45,29 +49,36 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
     initializeResponsiveTransition()
   }
 
-  const prepareDesktopAssets = async () => {
-    if (!rootElement) return
+  const prepareDesktopAssets = async (): Promise<PreparedDesktopAssets> => {
+    if (!rootElement) return { bridgeReady: false }
 
     const darkSculpture = rootElement.querySelector<HTMLImageElement>('[data-technology-sculpture]')
     const lightSculpture = rootElement.querySelector<HTMLImageElement>('[data-hero-motion="sculpture"] img')
+    const bridgeSculpture = rootElement.querySelector<HTMLImageElement>('[data-hero-transition-bridge]')
 
-    const imagePromises = [lightSculpture, darkSculpture]
-      .filter((image): image is HTMLImageElement => Boolean(image))
-      .map(async (image) => {
-        if (image.complete) {
-          await image.decode().catch(() => undefined)
-          return
-        }
+    const prepareImage = async (image: HTMLImageElement | null) => {
+      if (!image) return false
 
+      if (!image.complete) {
         await new Promise<void>((resolve) => {
           image.addEventListener('load', () => resolve(), { once: true })
           image.addEventListener('error', () => resolve(), { once: true })
         })
-        await image.decode().catch(() => undefined)
-      })
+      }
+
+      await image.decode().catch(() => undefined)
+      return image.naturalWidth > 0 && image.naturalHeight > 0
+    }
 
     const fontPromise = document.fonts?.ready ?? Promise.resolve()
-    await Promise.allSettled([fontPromise, ...imagePromises])
+    const [, , , bridgeReady] = await Promise.all([
+      fontPromise,
+      prepareImage(lightSculpture),
+      prepareImage(darkSculpture),
+      prepareImage(bridgeSculpture),
+    ])
+
+    return { bridgeReady }
   }
 
   const getAssetState = (image: HTMLImageElement): AssetState => ({
@@ -83,7 +94,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
     else image.setAttribute('fetchpriority', state.fetchPriority)
   }
 
-  const setupDesktopTransition = () => {
+  const setupDesktopTransition = (useBridge: boolean): (() => void) => {
     if (!rootElement || !heroElement || !scrollTrigger) return () => {}
 
     const select = gsap.utils.selector(rootElement)
@@ -91,6 +102,8 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
     const lightArt = select('[data-hero-motion="sculpture"]')
     const heroAtmosphere = select('.luxury-hero__atmosphere')
     const transitionAtmosphere = select('[data-hero-transition="atmosphere"]')
+    const bridgeLayer = select('[data-hero-transition="bridge"]')
+    const bridgeSculpture = select('[data-hero-transition-bridge]')
     const transitionSpacer = select('[data-hero-technology-spacer]')
     const technologySection = select('[data-technology-section]')
     const technologyBackdrop = select('[data-technology-background]')
@@ -122,13 +135,18 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
       && technologyCopy.length === 1
       && technologyCapabilities.length === 1
       && technologyCapabilityItems.length === 3
+      && (!useBridge || (bridgeLayer.length === 1 && bridgeSculpture.length === 1))
 
-    if (!targetsAreValid) return () => {}
+    if (!targetsAreValid) {
+      return useBridge ? setupDesktopTransition(false) : () => {}
+    }
 
     const heroContentElement = heroContent[0] as HTMLElement
     const lightArtElement = lightArt[0] as HTMLElement
     const heroAtmosphereElement = heroAtmosphere[0] as HTMLElement
     const transitionAtmosphereElement = transitionAtmosphere[0] as HTMLElement
+    const bridgeLayerElement = bridgeLayer[0] as HTMLElement | undefined
+    const bridgeSculptureElement = bridgeSculpture[0] as HTMLImageElement | undefined
     const transitionSpacerElement = transitionSpacer[0] as HTMLElement
     const technologyBackdropElement = technologyBackdrop[0] as HTMLElement
     const technologyHaloElement = technologyHalo[0] as HTMLElement
@@ -149,25 +167,74 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
 
     try {
       context = gsap.context(() => {
-      const getScrollDistance = () => heroElement!.offsetHeight * 1.65
+      const timing = useBridge
+        ? {
+            scrollLength: 2.18,
+            haloStart: 0.3,
+            haloDuration: 0.42,
+            scrimInStart: 0.82,
+            scrimInDuration: 0.22,
+            scrimOutStart: 1.12,
+            scrimOutDuration: 0.2,
+            titleStart: 0.88,
+            titleDuration: 0.25,
+            titleStagger: 0.045,
+            titleEase: 'power2.out',
+            copyStart: 1.08,
+            copyDuration: 0.2,
+            copyEase: 'power2.out',
+            capabilitiesStart: 1.12,
+            capabilitiesDuration: 0.12,
+            capabilitiesStagger: 0.04,
+            capabilitiesEase: 'power2.out',
+          }
+        : {
+            scrollLength: 1.65,
+            haloStart: 0.28,
+            haloDuration: 0.36,
+            scrimInStart: 0.67,
+            scrimInDuration: 0.14,
+            scrimOutStart: 0.82,
+            scrimOutDuration: 0.18,
+            titleStart: 0.72,
+            titleDuration: 0.18,
+            titleStagger: 0.035,
+            titleEase: 'power4.out',
+            copyStart: 0.82,
+            copyDuration: 0.18,
+            copyEase: 'power3.out',
+            capabilitiesStart: 0.78,
+            capabilitiesDuration: 0.14,
+            capabilitiesStagger: 0.04,
+            capabilitiesEase: 'power3.out',
+          }
+      const getScrollDistance = () => heroElement!.offsetHeight * timing.scrollLength
       const getSpacerHeight = () => getScrollDistance() - heroElement!.offsetHeight
+      let transitionSceneLocked = false
 
       const applyLayoutCompensation = () => {
         gsap.set(transitionSpacerElement, { height: getSpacerHeight() })
       }
 
+      const getDarkCenter = () => {
+        const darkRect = darkSculptureElement.getBoundingClientRect()
+        const technologyRect = technologySectionElement.getBoundingClientRect()
+
+        return {
+          x: darkRect.left + darkRect.width / 2,
+          y: darkRect.top + darkRect.height / 2
+            - (transitionSceneLocked ? 0 : technologyRect.top),
+        }
+      }
+
       const getLightDestination = () => {
         const lightRect = lightArtElement.getBoundingClientRect()
-        const darkRect = darkSculptureElement.getBoundingClientRect()
         const heroRect = heroElement!.getBoundingClientRect()
-        const technologyRect = technologySectionElement.getBoundingClientRect()
         const lightX = Number(gsap.getProperty(lightArtElement, 'x')) || 0
         const lightY = Number(gsap.getProperty(lightArtElement, 'y')) || 0
         const lightCenterX = lightRect.left + lightRect.width / 2 - lightX
         const lightCenterY = lightRect.top + lightRect.height / 2 - lightY - heroRect.top
-        const darkCenterX = darkRect.left + darkRect.width / 2
-        const darkCenterY = darkRect.top + darkRect.height / 2
-          - (transitionSceneLocked ? 0 : technologyRect.top)
+        const darkCenter = getDarkCenter()
         const scale = gsap.utils.clamp(
           0.42,
           0.66,
@@ -175,9 +242,37 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
         )
 
         return {
-          x: darkCenterX - lightCenterX,
-          y: darkCenterY - lightCenterY,
+          x: darkCenter.x - lightCenterX,
+          y: darkCenter.y - lightCenterY,
           scale,
+        }
+      }
+
+      const applyBridgeGeometry = () => {
+        if (!useBridge || !bridgeLayerElement || !bridgeSculptureElement) return
+
+        const darkCenter = getDarkCenter()
+        const width = gsap.utils.clamp(
+          640,
+          940,
+          darkSculptureElement.offsetWidth * 1.18,
+        )
+
+        gsap.set(bridgeLayerElement, { display: 'block' })
+        gsap.set(bridgeSculptureElement, {
+          width,
+          left: darkCenter.x - width * 0.5025,
+          top: darkCenter.y - width * 0.4844,
+          transformOrigin: '50.25% 48.44%',
+        })
+      }
+
+      const getBridgeApproach = () => {
+        const lightDestination = getLightDestination()
+
+        return {
+          x: -lightDestination.x * 0.14,
+          y: -lightDestination.y * 0.1,
         }
       }
 
@@ -196,6 +291,10 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
         ...technologyCapabilityItems,
       ]
 
+      if (useBridge && bridgeSculptureElement) {
+        animatedTargets.push(bridgeSculptureElement)
+      }
+
       const applyWillChange = () => {
         gsap.set(animatedTargets, { willChange: 'transform,opacity,clip-path' })
       }
@@ -203,8 +302,6 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
       const clearWillChange = () => {
         gsap.set(animatedTargets, { clearProps: 'willChange' })
       }
-
-      let transitionSceneLocked = false
 
       const clearFixedSceneProperties = () => {
         gsap.set(technologyBackdropElement, {
@@ -255,6 +352,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
         })
 
         transitionSceneLocked = true
+        applyBridgeGeometry()
       }
 
       const settleTimeline = (progress: 0 | 1) => {
@@ -266,6 +364,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
 
       releaseTransitionScene = clearFixedSceneProperties
       applyLayoutCompensation()
+      applyBridgeGeometry()
 
       timeline = gsap.timeline({
         defaults: { ease: 'none' },
@@ -282,6 +381,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
           onRefreshInit: () => {
             clearFixedSceneProperties()
             applyLayoutCompensation()
+            applyBridgeGeometry()
           },
           onRefresh: self => {
             if (self.progress > 0 && self.progress < 1) lockTransitionScene()
@@ -340,36 +440,78 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
           duration: 0.54,
           ease: 'power2.inOut',
         }, 0.09)
-        .to(lightArtElement, {
-          opacity: 0,
-          duration: 0.34,
-          ease: 'power1.inOut',
-        }, 0.28)
-        .fromTo(darkSculptureElement, {
-          opacity: 0,
-        }, {
-          opacity: 1,
-          duration: 0.34,
-          ease: 'power1.inOut',
-        }, 0.29)
+
+      if (useBridge && bridgeSculptureElement) {
+        timeline
+          .to(lightArtElement, {
+            opacity: 0,
+            duration: 0.32,
+            ease: 'sine.inOut',
+          }, 0.23)
+          .fromTo(bridgeSculptureElement, {
+            opacity: 0,
+            x: () => getBridgeApproach().x,
+            y: () => getBridgeApproach().y,
+            scale: 1.055,
+            rotation: -0.4,
+          }, {
+            opacity: 1,
+            x: 0,
+            y: 0,
+            scale: 1,
+            rotation: 0,
+            duration: 0.22,
+            ease: 'sine.inOut',
+          }, 0.26)
+          .to(bridgeSculptureElement, {
+            opacity: 0,
+            scale: 0.96,
+            rotation: 0.3,
+            duration: 0.28,
+            ease: 'sine.inOut',
+          }, 0.48)
+          .fromTo(darkSculptureElement, {
+            opacity: 0,
+          }, {
+            opacity: 1,
+            duration: 0.28,
+            ease: 'sine.inOut',
+          }, 0.48)
+      } else {
+        timeline
+          .to(lightArtElement, {
+            opacity: 0,
+            duration: 0.34,
+            ease: 'power1.inOut',
+          }, 0.28)
+          .fromTo(darkSculptureElement, {
+            opacity: 0,
+          }, {
+            opacity: 1,
+            duration: 0.34,
+            ease: 'power1.inOut',
+          }, 0.29)
+      }
+
+      timeline
         .fromTo(technologyHaloElement, {
           opacity: 0,
         }, {
           opacity: 1,
-          duration: 0.36,
+          duration: timing.haloDuration,
           ease: 'power1.inOut',
-        }, 0.28)
+        }, timing.haloStart)
         .fromTo(technologyScrimElement, {
           opacity: 0,
         }, {
           opacity: 0.5,
-          duration: 0.14,
+          duration: timing.scrimInDuration,
           ease: 'power2.out',
-        }, 0.67)
+        }, timing.scrimInStart)
         .to(technologyScrimElement, {
           opacity: 0,
-          duration: 0.18,
-        }, 0.82)
+          duration: timing.scrimOutDuration,
+        }, timing.scrimOutStart)
         .fromTo(technologyTitleLines, {
           opacity: 0,
           yPercent: 24,
@@ -378,29 +520,29 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
           opacity: 1,
           yPercent: 0,
           clipPath: 'inset(0% 0% 0% 0%)',
-          duration: 0.18,
-          stagger: 0.035,
-          ease: 'power4.out',
-        }, 0.72)
+          duration: timing.titleDuration,
+          stagger: timing.titleStagger,
+          ease: timing.titleEase,
+        }, timing.titleStart)
         .fromTo(technologyCopyElement, {
           opacity: 0,
           y: 18,
         }, {
           opacity: 1,
           y: 0,
-          duration: 0.18,
-          ease: 'power3.out',
-        }, 0.82)
+          duration: timing.copyDuration,
+          ease: timing.copyEase,
+        }, timing.copyStart)
         .fromTo(technologyCapabilityItems, {
           opacity: 0,
           y: 28,
         }, {
           opacity: 1,
           y: 0,
-          duration: 0.14,
-          stagger: 0.04,
-          ease: 'power3.out',
-        }, 0.78)
+          duration: timing.capabilitiesDuration,
+          stagger: timing.capabilitiesStagger,
+          ease: timing.capabilitiesEase,
+        }, timing.capabilitiesStart)
 
       timeline.scrollTrigger?.refresh()
       }, rootElement)
@@ -409,7 +551,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
       context?.revert()
       releaseTransitionScene()
       rootElement.removeAttribute('data-hero-technology-transition')
-      return () => {}
+      return useBridge ? setupDesktopTransition(false) : () => {}
     }
 
     return () => {
@@ -435,28 +577,39 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
       let disposed = false
       let cleanup = () => {}
       const darkImage = rootElement?.querySelector<HTMLImageElement>('[data-technology-sculpture]')
-      const originalAssetState = darkImage ? getAssetState(darkImage) : undefined
+      const bridgeImage = rootElement?.querySelector<HTMLImageElement>('[data-hero-transition-bridge]')
+      const desktopImages = [darkImage, bridgeImage]
+        .filter((image): image is HTMLImageElement => Boolean(image))
+      const originalAssetStates = desktopImages.map(image => ({
+        image,
+        state: getAssetState(image),
+      }))
 
-      if (darkImage) {
-        darkImage.loading = 'eager'
-        darkImage.setAttribute('fetchpriority', 'high')
+      for (const image of desktopImages) {
+        image.loading = 'eager'
+        image.setAttribute('fetchpriority', 'high')
       }
 
       prepareDesktopAssets()
-        .then(() => {
+        .then(({ bridgeReady }) => {
           if (!disposed && !destroyed) {
-            cleanup = setupDesktopTransition()
+            cleanup = setupDesktopTransition(bridgeReady)
             requestAnimationFrame(() => scrollTrigger?.refresh())
           }
         })
         .catch(() => {
-          rootElement?.removeAttribute('data-hero-technology-transition')
+          if (!disposed && !destroyed) {
+            cleanup = setupDesktopTransition(false)
+            requestAnimationFrame(() => scrollTrigger?.refresh())
+          }
         })
 
       return () => {
         disposed = true
         cleanup()
-        if (darkImage && originalAssetState) restoreAssetState(darkImage, originalAssetState)
+        for (const { image, state } of originalAssetStates) {
+          restoreAssetState(image, state)
+        }
       }
     })
   }
