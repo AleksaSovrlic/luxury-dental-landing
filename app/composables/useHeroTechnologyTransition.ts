@@ -2,6 +2,9 @@ import { gsap } from 'gsap'
 import { nextTick, onBeforeUnmount, onMounted, type Ref } from 'vue'
 
 const DESKTOP_QUERY = '(min-width: 1025px)'
+const MOBILE_QUERY = '(max-width: 640px)'
+const MOBILE_HANDOFF_RUNWAY = 16
+const MOBILE_SCROLL_LENGTH = 2.1
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 const INTRO_REQUEST_EVENT = 'lumera:hero-transition-request'
 const INTRO_COMPLETE_EVENT = 'lumera:hero-intro-complete'
@@ -15,7 +18,8 @@ type AssetState = {
   fetchPriority: string | null
 }
 
-type PreparedDesktopAssets = {
+type PreparedTransitionAssets = {
+  darkReady: boolean
   bridgeReady: boolean
 }
 
@@ -49,8 +53,8 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
     initializeResponsiveTransition()
   }
 
-  const prepareDesktopAssets = async (): Promise<PreparedDesktopAssets> => {
-    if (!rootElement) return { bridgeReady: false }
+  const prepareTransitionAssets = async (): Promise<PreparedTransitionAssets> => {
+    if (!rootElement) return { darkReady: false, bridgeReady: false }
 
     const darkSculpture = rootElement.querySelector<HTMLImageElement>('[data-technology-sculpture]')
     const lightSculpture = rootElement.querySelector<HTMLImageElement>('[data-hero-motion="sculpture"] img')
@@ -71,14 +75,14 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
     }
 
     const fontPromise = document.fonts?.ready ?? Promise.resolve()
-    const [, , , bridgeReady] = await Promise.all([
+    const [, , darkReady, bridgeReady] = await Promise.all([
       fontPromise,
       prepareImage(lightSculpture),
       prepareImage(darkSculpture),
       prepareImage(bridgeSculpture),
     ])
 
-    return { bridgeReady }
+    return { darkReady, bridgeReady }
   }
 
   const getAssetState = (image: HTMLImageElement): AssetState => ({
@@ -563,6 +567,557 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
     }
   }
 
+  const setupMobileTransition = (useBridge: boolean): (() => void) => {
+    if (!rootElement || !heroElement || !scrollTrigger) return () => {}
+
+    const select = gsap.utils.selector(rootElement)
+    const heroContent = select('[data-hero-transition="content"]')
+    const lightArt = select('[data-hero-motion="sculpture"]')
+    const heroAtmosphere = select('.luxury-hero__atmosphere')
+    const transitionAtmosphere = select('[data-hero-transition="atmosphere"]')
+    const bridgeLayer = select('[data-hero-transition="bridge"]')
+    const bridgeSculpture = select('[data-hero-transition-bridge]')
+    const transitionSpacer = select('[data-hero-technology-spacer]')
+    const technologySection = select('[data-technology-section]')
+    const technologyBackdrop = select('[data-technology-background]')
+    const technologyArt = select('[data-technology-art]')
+    const technologyHalo = select('.technology-art__halo')
+    const darkSculpture = select('[data-technology-sculpture]')
+    const technologyScrim = select('[data-technology-scrim]')
+    const technologyContent = select('[data-technology-content]')
+    const technologyIntroduction = select('[data-technology-introduction]')
+    const technologyTitleLines = select('[data-technology-introduction] h2 span')
+    const technologyCopy = select('[data-technology-introduction] > p')
+    const technologyCapabilities = select('[data-technology-capabilities]')
+    const technologyCapabilityItems = select('[data-technology-capabilities] > article')
+
+    const targetsAreValid = heroContent.length === 1
+      && lightArt.length === 1
+      && heroAtmosphere.length === 1
+      && transitionAtmosphere.length === 1
+      && transitionSpacer.length === 1
+      && technologySection.length === 1
+      && technologyBackdrop.length === 1
+      && technologyArt.length === 1
+      && technologyHalo.length === 1
+      && darkSculpture.length === 1
+      && technologyScrim.length === 1
+      && technologyContent.length === 1
+      && technologyIntroduction.length === 1
+      && technologyTitleLines.length === 3
+      && technologyCopy.length === 1
+      && technologyCapabilities.length === 1
+      && technologyCapabilityItems.length === 3
+      && (!useBridge || (bridgeLayer.length === 1 && bridgeSculpture.length === 1))
+
+    if (!targetsAreValid) {
+      return useBridge ? setupMobileTransition(false) : () => {}
+    }
+
+    const heroContentElement = heroContent[0] as HTMLElement
+    const lightArtElement = lightArt[0] as HTMLElement
+    const heroAtmosphereElement = heroAtmosphere[0] as HTMLElement
+    const transitionAtmosphereElement = transitionAtmosphere[0] as HTMLElement
+    const bridgeLayerElement = bridgeLayer[0] as HTMLElement | undefined
+    const bridgeSculptureElement = bridgeSculpture[0] as HTMLImageElement | undefined
+    const transitionSpacerElement = transitionSpacer[0] as HTMLElement
+    const technologySectionElement = technologySection[0] as HTMLElement
+    const technologyBackdropElement = technologyBackdrop[0] as HTMLElement
+    const technologyArtElement = technologyArt[0] as HTMLElement
+    const technologyHaloElement = technologyHalo[0] as HTMLElement
+    const darkSculptureElement = darkSculpture[0] as HTMLElement
+    const technologyScrimElement = technologyScrim[0] as HTMLElement
+    const technologyContentElement = technologyContent[0] as HTMLElement
+    const technologyIntroductionElement = technologyIntroduction[0] as HTMLElement
+    const technologyCopyElement = technologyCopy[0] as HTMLElement
+    const technologyCapabilitiesElement = technologyCapabilities[0] as HTMLElement
+
+    rootElement.dataset.heroTechnologyTransition = 'active'
+    rootElement.dataset.heroTechnologyMode = 'mobile'
+    scrollTrigger.getById(TRIGGER_ID)?.kill(true)
+
+    let timeline: gsap.core.Timeline | undefined
+    let context: gsap.Context | undefined
+    let releaseTransitionScene = () => {}
+
+    try {
+      context = gsap.context(() => {
+        const currentViewportHeight = () => Math.round(
+          window.visualViewport?.height ?? window.innerHeight,
+        )
+        let stableViewportHeight = currentViewportHeight()
+        let stableViewportWidth = window.innerWidth
+        let geometryRefreshRequested = false
+        let resizeFrame = 0
+        let transitionSceneLocked = false
+
+        const getScrollDistance = () => stableViewportHeight * MOBILE_SCROLL_LENGTH
+        const getSpacerHeight = () => Math.max(
+          0,
+          getScrollDistance() - heroElement!.offsetHeight,
+        )
+
+        const applyLayoutCompensation = () => {
+          gsap.set(transitionSpacerElement, { height: getSpacerHeight() })
+          gsap.set(technologySectionElement, {
+            minHeight: stableViewportHeight + MOBILE_HANDOFF_RUNWAY,
+          })
+        }
+
+        const snapshotGeometry = () => {
+          const heroRect = heroElement!.getBoundingClientRect()
+          const heroContentRect = heroContentElement.getBoundingClientRect()
+          const lightArtRect = lightArtElement.getBoundingClientRect()
+          const technologyRect = technologySectionElement.getBoundingClientRect()
+          const technologyArtRect = technologyArtElement.getBoundingClientRect()
+          const introductionRect = technologyIntroductionElement.getBoundingClientRect()
+          const capabilitiesRect = technologyCapabilitiesElement.getBoundingClientRect()
+
+          return {
+            heroContent: {
+              top: heroContentRect.top - heroRect.top,
+              left: heroContentRect.left,
+              width: heroContentRect.width,
+              height: heroContentRect.height,
+            },
+            lightArt: {
+              top: lightArtRect.top - heroRect.top,
+              left: lightArtRect.left,
+              width: lightArtRect.width,
+              height: lightArtRect.height,
+            },
+            technologyArt: {
+              top: technologyArtRect.top - technologyRect.top,
+              left: technologyArtRect.left,
+              width: technologyArtRect.width,
+              height: technologyArtRect.height,
+            },
+            technologyIntroduction: {
+              top: introductionRect.top - technologyRect.top,
+              left: introductionRect.left,
+              width: introductionRect.width,
+              height: introductionRect.height,
+            },
+            technologyCapabilities: {
+              top: capabilitiesRect.top - technologyRect.top,
+              left: capabilitiesRect.left,
+              width: capabilitiesRect.width,
+              height: capabilitiesRect.height,
+            },
+            darkCenter: {
+              x: technologyArtRect.left + technologyArtRect.width / 2,
+              y: technologyArtRect.top - technologyRect.top + technologyArtRect.height / 2,
+            },
+          }
+        }
+
+        let geometry = snapshotGeometry()
+
+        const getLightDestination = () => ({
+          x: geometry.darkCenter.x
+            - (geometry.lightArt.left + geometry.lightArt.width / 2),
+          y: geometry.darkCenter.y
+            - (geometry.lightArt.top + geometry.lightArt.height / 2),
+          scale: gsap.utils.clamp(
+            0.72,
+            0.94,
+            (darkSculptureElement.offsetWidth / geometry.lightArt.width) * 0.94,
+          ),
+        })
+
+        const getBridgeApproach = () => {
+          const lightDestination = getLightDestination()
+
+          return {
+            x: -lightDestination.x * 0.08,
+            y: -lightDestination.y * 0.08,
+          }
+        }
+
+        const applyBridgeGeometry = () => {
+          if (!useBridge || !bridgeLayerElement || !bridgeSculptureElement) return
+
+          const width = gsap.utils.clamp(
+            420,
+            600,
+            darkSculptureElement.offsetWidth * 1.35,
+          )
+
+          gsap.set(bridgeLayerElement, {
+            position: 'fixed',
+            display: 'block',
+            inset: 0,
+            zIndex: 11,
+          })
+          gsap.set(bridgeSculptureElement, {
+            width,
+            left: geometry.darkCenter.x - width * 0.5025,
+            top: geometry.darkCenter.y - width * 0.4844,
+            transformOrigin: '50.25% 48.44%',
+          })
+        }
+
+        const clearFixedSceneProperties = () => {
+          gsap.set([heroContentElement, lightArtElement], {
+            clearProps: 'position,inset,top,right,bottom,left,width,height,maxWidth,margin,zIndex',
+          })
+          gsap.set([heroAtmosphereElement, transitionAtmosphereElement], {
+            clearProps: 'position,inset,top,right,bottom,left,width,height,zIndex',
+          })
+          gsap.set(technologyBackdropElement, {
+            clearProps: 'position,inset,top,right,bottom,left,width,height,zIndex',
+          })
+          gsap.set([
+            technologyArtElement,
+            technologyIntroductionElement,
+            technologyCapabilitiesElement,
+          ], {
+            clearProps: 'position,inset,top,right,bottom,left,width,height,maxWidth,margin,zIndex',
+          })
+          gsap.set(technologyContentElement, {
+            clearProps: 'zIndex',
+          })
+          if (bridgeLayerElement) {
+            gsap.set(bridgeLayerElement, {
+              clearProps: 'position,inset,top,right,bottom,left,width,height,display,zIndex',
+            })
+          }
+          transitionSceneLocked = false
+        }
+
+        const lockTransitionScene = () => {
+          if (transitionSceneLocked) return
+
+          clearFixedSceneProperties()
+          gsap.set([heroAtmosphereElement, transitionAtmosphereElement], {
+            position: 'fixed',
+            inset: 0,
+          })
+          gsap.set(heroContentElement, {
+            position: 'fixed',
+            top: geometry.heroContent.top,
+            left: geometry.heroContent.left,
+            width: geometry.heroContent.width,
+            height: geometry.heroContent.height,
+            maxWidth: 'none',
+            margin: 0,
+            zIndex: 21,
+          })
+          gsap.set(lightArtElement, {
+            position: 'fixed',
+            top: geometry.lightArt.top,
+            left: geometry.lightArt.left,
+            width: geometry.lightArt.width,
+            height: geometry.lightArt.height,
+            maxWidth: 'none',
+            margin: 0,
+            zIndex: 10,
+          })
+          gsap.set(technologyBackdropElement, {
+            position: 'fixed',
+            inset: 0,
+            zIndex: 4,
+          })
+          gsap.set(technologyArtElement, {
+            position: 'fixed',
+            top: geometry.technologyArt.top,
+            left: geometry.technologyArt.left,
+            width: geometry.technologyArt.width,
+            height: geometry.technologyArt.height,
+            maxWidth: 'none',
+            margin: 0,
+            zIndex: 11,
+          })
+          gsap.set(technologyContentElement, {
+            zIndex: 21,
+          })
+          gsap.set(technologyIntroductionElement, {
+            position: 'fixed',
+            top: geometry.technologyIntroduction.top,
+            left: geometry.technologyIntroduction.left,
+            width: geometry.technologyIntroduction.width,
+            height: geometry.technologyIntroduction.height,
+            maxWidth: 'none',
+            margin: 0,
+            zIndex: 21,
+          })
+          gsap.set(technologyCapabilitiesElement, {
+            position: 'fixed',
+            top: geometry.technologyCapabilities.top,
+            left: geometry.technologyCapabilities.left,
+            width: geometry.technologyCapabilities.width,
+            height: geometry.technologyCapabilities.height,
+            maxWidth: 'none',
+            margin: 0,
+            zIndex: 21,
+          })
+          transitionSceneLocked = true
+          applyBridgeGeometry()
+        }
+
+        const animatedTargets = [
+          heroContentElement,
+          lightArtElement,
+          heroAtmosphereElement,
+          transitionAtmosphereElement,
+          technologyBackdropElement,
+          technologyHaloElement,
+          darkSculptureElement,
+          technologyScrimElement,
+          ...technologyTitleLines,
+          technologyCopyElement,
+          ...technologyCapabilityItems,
+        ]
+
+        if (useBridge && bridgeSculptureElement) {
+          animatedTargets.push(bridgeSculptureElement)
+        }
+
+        const applyWillChange = () => {
+          gsap.set(animatedTargets, { willChange: 'transform,opacity,clip-path' })
+        }
+
+        const clearWillChange = () => {
+          gsap.set(animatedTargets, { clearProps: 'willChange' })
+        }
+
+        const settleTimeline = (progress: 0 | 1) => {
+          timeline?.scrollTrigger?.getTween()?.progress(1)
+          timeline?.progress(progress)
+          clearWillChange()
+          clearFixedSceneProperties()
+        }
+
+        const handleViewportResize = () => {
+          if (Math.abs(window.innerWidth - stableViewportWidth) < 2) return
+
+          stableViewportWidth = window.innerWidth
+          stableViewportHeight = currentViewportHeight()
+          geometryRefreshRequested = true
+          cancelAnimationFrame(resizeFrame)
+          resizeFrame = requestAnimationFrame(() => scrollTrigger?.refresh())
+        }
+
+        releaseTransitionScene = () => {
+          window.removeEventListener('resize', handleViewportResize)
+          cancelAnimationFrame(resizeFrame)
+          clearFixedSceneProperties()
+          gsap.set(technologySectionElement, { clearProps: 'minHeight' })
+        }
+
+        window.addEventListener('resize', handleViewportResize, { passive: true })
+        applyLayoutCompensation()
+
+        timeline = gsap.timeline({
+          defaults: { ease: 'none' },
+          scrollTrigger: {
+            id: TRIGGER_ID,
+            trigger: heroElement,
+            start: 'top top',
+            end: () => `+=${getScrollDistance()}`,
+            pin: heroElement,
+            pinSpacing: false,
+            scrub: 0.34,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+            onRefreshInit: () => {
+              if (geometryRefreshRequested) {
+                const progress = timeline?.progress() ?? 0
+                timeline?.progress(0, true)
+                clearFixedSceneProperties()
+                geometry = snapshotGeometry()
+                applyLayoutCompensation()
+                if (progress > 0 && progress < 1) lockTransitionScene()
+                timeline?.invalidate().progress(progress, true)
+                geometryRefreshRequested = false
+                return
+              }
+
+              applyLayoutCompensation()
+            },
+            onRefresh: self => {
+              if (self.progress > 0 && self.progress < 1) lockTransitionScene()
+            },
+            onEnter: () => {
+              lockTransitionScene()
+              applyWillChange()
+            },
+            onEnterBack: () => {
+              lockTransitionScene()
+              applyWillChange()
+            },
+            onLeave: () => settleTimeline(1),
+            onLeaveBack: () => settleTimeline(0),
+          },
+        })
+
+        timeline
+          .fromTo(technologyBackdropElement, {
+            opacity: 0,
+          }, {
+            opacity: 1,
+            duration: 0.48,
+          }, 0.07)
+          .to(heroContentElement, {
+            opacity: 0,
+            y: -24,
+            scale: 0.995,
+            duration: 0.16,
+            ease: 'power3.in',
+          }, 0.01)
+          .to(heroAtmosphereElement, {
+            opacity: 0,
+            duration: 0.34,
+          }, 0.04)
+          .to(transitionAtmosphereElement, {
+            opacity: 1,
+            duration: 0.4,
+          }, 0.05)
+          .to(lightArtElement, {
+            x: () => getLightDestination().x,
+            y: () => getLightDestination().y,
+            scale: () => getLightDestination().scale,
+            rotation: -0.2,
+            transformOrigin: '50% 50%',
+            duration: 0.38,
+            ease: 'power2.inOut',
+          }, 0.07)
+          .fromTo(darkSculptureElement, {
+            scale: 0.92,
+            rotation: 0.18,
+            transformOrigin: '50% 50%',
+          }, {
+            scale: 1,
+            rotation: 0,
+            duration: 0.4,
+            ease: 'power2.out',
+          }, 0.25)
+
+        if (useBridge && bridgeSculptureElement) {
+          timeline
+            .to(lightArtElement, {
+              opacity: 0,
+              duration: 0.28,
+              ease: 'sine.inOut',
+            }, 0.18)
+            .fromTo(bridgeSculptureElement, {
+              opacity: 0,
+              x: () => getBridgeApproach().x,
+              y: () => getBridgeApproach().y,
+              scale: 1.04,
+              rotation: -0.2,
+            }, {
+              opacity: 1,
+              x: 0,
+              y: 0,
+              scale: 1,
+              rotation: 0,
+              duration: 0.18,
+              ease: 'sine.inOut',
+            }, 0.21)
+            .to(bridgeSculptureElement, {
+              opacity: 0,
+              scale: 0.95,
+              rotation: 0.15,
+              duration: 0.2,
+              ease: 'sine.inOut',
+            }, 0.39)
+            .fromTo(darkSculptureElement, {
+              opacity: 0,
+            }, {
+              opacity: 1,
+              duration: 0.21,
+              ease: 'sine.inOut',
+            }, 0.4)
+        } else {
+          timeline
+            .to(lightArtElement, {
+              opacity: 0,
+              duration: 0.29,
+              ease: 'sine.inOut',
+            }, 0.19)
+            .fromTo(darkSculptureElement, {
+              opacity: 0,
+            }, {
+              opacity: 1,
+              duration: 0.34,
+              ease: 'sine.inOut',
+            }, 0.26)
+        }
+
+        timeline
+          .fromTo(technologyHaloElement, {
+            opacity: 0,
+          }, {
+            opacity: 1,
+            duration: 0.3,
+            ease: 'power1.inOut',
+          }, 0.34)
+          .to(darkSculptureElement, {
+            opacity: 0.42,
+            duration: 0.16,
+            ease: 'sine.inOut',
+          }, 0.66)
+          .fromTo(technologyScrimElement, {
+            opacity: 0,
+          }, {
+            opacity: 1,
+            duration: 0.14,
+            ease: 'power2.out',
+          }, 0.68)
+          .fromTo(technologyTitleLines, {
+            opacity: 0,
+            yPercent: 16,
+            clipPath: 'inset(100% 0% 0% 0%)',
+          }, {
+            opacity: 1,
+            yPercent: 0,
+            clipPath: 'inset(0% 0% 0% 0%)',
+            duration: 0.16,
+            stagger: 0.025,
+            ease: 'power3.out',
+          }, 0.76)
+          .fromTo(technologyCopyElement, {
+            opacity: 0,
+            y: 10,
+          }, {
+            opacity: 1,
+            y: 0,
+            duration: 0.15,
+            ease: 'power2.out',
+          }, 0.81)
+          .fromTo(technologyCapabilityItems, {
+            opacity: 0,
+            y: 22,
+          }, {
+            opacity: 1,
+            y: 0,
+            duration: 0.2,
+            stagger: 0.11,
+            ease: 'power3.out',
+          }, 0.98)
+
+        timeline.scrollTrigger?.refresh()
+      }, rootElement)
+    } catch {
+      timeline?.kill()
+      context?.revert()
+      releaseTransitionScene()
+      rootElement.removeAttribute('data-hero-technology-transition')
+      rootElement.removeAttribute('data-hero-technology-mode')
+      return useBridge ? setupMobileTransition(false) : () => {}
+    }
+
+    return () => {
+      timeline?.scrollTrigger?.kill(true)
+      timeline?.kill()
+      context?.revert()
+      releaseTransitionScene()
+      rootElement?.removeAttribute('data-hero-technology-transition')
+      rootElement?.removeAttribute('data-hero-technology-mode')
+    }
+  }
+
   const initializeResponsiveTransition = () => {
     if (!introReady || transitionInitialized || destroyed || !scrollTrigger) return
     transitionInitialized = true
@@ -570,35 +1125,44 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
     matchMediaContext = gsap.matchMedia()
     matchMediaContext.add({
       desktop: DESKTOP_QUERY,
+      mobile: MOBILE_QUERY,
       reduce: REDUCED_MOTION_QUERY,
     }, (context) => {
-      if (!context.conditions?.desktop || context.conditions.reduce) return
+      const desktop = Boolean(context.conditions?.desktop)
+      const mobile = Boolean(context.conditions?.mobile)
+
+      if (context.conditions?.reduce || (!desktop && !mobile)) return
 
       let disposed = false
       let cleanup = () => {}
       const darkImage = rootElement?.querySelector<HTMLImageElement>('[data-technology-sculpture]')
       const bridgeImage = rootElement?.querySelector<HTMLImageElement>('[data-hero-transition-bridge]')
-      const desktopImages = [darkImage, bridgeImage]
+      const transitionImages = [darkImage, bridgeImage]
         .filter((image): image is HTMLImageElement => Boolean(image))
-      const originalAssetStates = desktopImages.map(image => ({
+      const originalAssetStates = transitionImages.map(image => ({
         image,
         state: getAssetState(image),
       }))
 
-      for (const image of desktopImages) {
+      for (const image of transitionImages) {
         image.loading = 'eager'
         image.setAttribute('fetchpriority', 'high')
       }
 
-      prepareDesktopAssets()
-        .then(({ bridgeReady }) => {
-          if (!disposed && !destroyed) {
+      prepareTransitionAssets()
+        .then(({ darkReady, bridgeReady }) => {
+          if (disposed || destroyed) return
+
+          if (desktop) {
             cleanup = setupDesktopTransition(bridgeReady)
-            requestAnimationFrame(() => scrollTrigger?.refresh())
+          } else if (mobile && darkReady) {
+            cleanup = setupMobileTransition(bridgeReady)
           }
+
+          requestAnimationFrame(() => scrollTrigger?.refresh())
         })
         .catch(() => {
-          if (!disposed && !destroyed) {
+          if (!disposed && !destroyed && desktop) {
             cleanup = setupDesktopTransition(false)
             requestAnimationFrame(() => scrollTrigger?.refresh())
           }
@@ -653,5 +1217,6 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
     matchMediaContext?.revert()
     scrollTrigger?.getById(TRIGGER_ID)?.kill(true)
     rootElement?.removeAttribute('data-hero-technology-transition')
+    rootElement?.removeAttribute('data-hero-technology-mode')
   })
 }
