@@ -28,7 +28,15 @@ type PreparedTransitionAssets = {
 
 type LayeredTransitionMode = 'mobile' | 'tablet'
 
-export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
+type HeroTechnologyTransitionOptions = {
+  desktop?: boolean
+}
+
+export function useHeroTechnologyTransition(
+  rootRef: Ref<HTMLElement | null>,
+  options: HeroTechnologyTransitionOptions = {},
+) {
+  const desktopEnabled = options.desktop ?? true
   let rootElement: HTMLElement | null = null
   let heroElement: HTMLElement | null = null
   let matchMediaContext: gsap.MatchMedia | undefined
@@ -1372,6 +1380,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
       const mobile = Boolean(context.conditions?.mobile)
 
       if (context.conditions?.reduce || (!desktop && !tablet && !mobile)) return
+      if (desktop && !desktopEnabled) return
 
       let disposed = false
       let cleanup = () => {}
@@ -1471,7 +1480,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
       const target = event.target
       if (!(target instanceof Element)) return
       if (!target.closest<HTMLAnchorElement>('a[href="#technology"]')) return
-      const desktopViewport = window.matchMedia(DESKTOP_QUERY).matches
+      const desktopViewport = desktopEnabled && window.matchMedia(DESKTOP_QUERY).matches
       const layeredViewport = window.matchMedia(MOBILE_QUERY).matches
         || window.matchMedia(TABLET_QUERY).matches
       if (!desktopViewport && !layeredViewport) return
@@ -1492,7 +1501,7 @@ export function useHeroTechnologyTransition(rootRef: Ref<HTMLElement | null>) {
       window.location.hash === '#technology'
       && !window.matchMedia(REDUCED_MOTION_QUERY).matches
     ) {
-      if (window.matchMedia(DESKTOP_QUERY).matches) {
+      if (desktopEnabled && window.matchMedia(DESKTOP_QUERY).matches) {
         pendingDesktopTechnologyAnchor = true
       } else if (
         window.matchMedia(MOBILE_QUERY).matches

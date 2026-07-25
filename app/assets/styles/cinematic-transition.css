@@ -1,0 +1,101 @@
+.cinematic-hero-transition {
+  display: none;
+}
+
+@media (min-width: 64.0625rem) {
+  .cinematic-hero-transition {
+    position: fixed;
+    z-index: 0;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+    opacity: 0;
+    background: var(--porcelain);
+    pointer-events: none;
+  }
+
+  .cinematic-hero-transition__video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    object-fit: cover;
+    object-position: 50% 50%;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  html.cinematic-transition-prepaint .cinematic-hero-transition {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  html.cinematic-transition-prepaint .hero-technology-sequence {
+    isolation: isolate;
+    background: #02070e;
+  }
+
+  html.cinematic-transition-prepaint .luxury-hero,
+  html.cinematic-transition-prepaint .technology-scene {
+    isolation: auto;
+    background: transparent;
+  }
+
+  html.cinematic-transition-prepaint .luxury-hero__atmosphere,
+  html.cinematic-transition-prepaint .luxury-hero__transition-atmosphere,
+  html.cinematic-transition-prepaint .luxury-hero__art,
+  html.cinematic-transition-prepaint .luxury-hero__bridge,
+  html.cinematic-transition-prepaint .technology-backdrop,
+  html.cinematic-transition-prepaint .technology-art {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .hero-technology-sequence[data-cinematic-transition='active'] {
+    isolation: isolate;
+    background: #02070e;
+  }
+
+  .hero-technology-sequence[data-cinematic-transition='active'] .luxury-hero,
+  .hero-technology-sequence[data-cinematic-transition='active'] .technology-scene {
+    isolation: auto;
+    background: transparent;
+  }
+
+  .hero-technology-sequence[data-cinematic-transition='active'] .luxury-hero {
+    z-index: 3;
+  }
+
+  .hero-technology-sequence[data-cinematic-transition='active'] .technology-scene {
+    z-index: 2;
+  }
+
+  .hero-technology-sequence[data-cinematic-transition='active'] .luxury-hero__atmosphere,
+  .hero-technology-sequence[data-cinematic-transition='active'] .luxury-hero__transition-atmosphere,
+  .hero-technology-sequence[data-cinematic-transition='active'] .luxury-hero__art,
+  .hero-technology-sequence[data-cinematic-transition='active'] .luxury-hero__bridge,
+  .hero-technology-sequence[data-cinematic-transition='active'] .technology-backdrop {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .hero-technology-sequence[data-cinematic-transition='active'] .technology-art {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .hero-technology-sequence[data-cinematic-transition='active'] .technology-scene {
+    overflow: visible;
+  }
+
+  .hero-technology-sequence[data-cinematic-transition='active'] .technology-content {
+    z-index: 2;
+  }
+
+  .hero-technology-sequence[data-cinematic-transition='active'] .human-care {
+    z-index: 4;
+  }
+}

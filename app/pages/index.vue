@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import '~/assets/styles/transition.css'
+import CinematicHeroTechnologyTransition from '~/components/transition/CinematicHeroTechnologyTransition.vue'
 import HumanCareSection from '~/components/human-care/HumanCareSection.vue'
 import LuxuryHero from '~/components/hero/LuxuryHero.vue'
 import TechnologySection from '~/components/technology/TechnologySection.vue'
@@ -7,7 +8,7 @@ import { useHeroTechnologyTransition } from '~/composables/useHeroTechnologyTran
 
 const transitionRoot = ref<HTMLElement | null>(null)
 
-useHeroTechnologyTransition(transitionRoot)
+useHeroTechnologyTransition(transitionRoot, { desktop: false })
 </script>
 
 <template>
@@ -17,6 +18,7 @@ useHeroTechnologyTransition(transitionRoot)
       class="hero-technology-sequence"
       data-hero-technology-sequence
     >
+      <CinematicHeroTechnologyTransition />
       <LuxuryHero />
       <div
         class="hero-technology-sequence__spacer"
