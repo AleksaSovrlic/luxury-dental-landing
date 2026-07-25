@@ -7,7 +7,9 @@ const SCRUB_TRIGGER_ID = 'lumera-cinematic-hero-technology-transition'
 const PRESENCE_TRIGGER_ID = 'lumera-cinematic-technology-presence'
 const SCROLL_LENGTH = 1.8
 const FRAME_RATE = 24
-const CINEMATIC_SOURCE = '/media/cinematic/hero-technology-transition.mp4'
+const FRAME_COUNT = 144
+const LAST_FRAME = FRAME_COUNT - 1
+const CINEMATIC_SOURCE = '/media/cinematic/hero-technology-transition-scrub.mp4'
 const CINEMATIC_SOURCE_TYPE = 'video/mp4'
 const PREPAINT_CLASS = 'cinematic-transition-prepaint'
 
@@ -20,6 +22,12 @@ const TECHNOLOGY_CAPABILITIES_START = 5.35 / 6
 type ScrollTriggerModule = typeof import('gsap/ScrollTrigger')
 type ScrollTriggerPlugin = ScrollTriggerModule['ScrollTrigger']
 type ScrollTriggerInstance = ReturnType<ScrollTriggerPlugin['create']>
+type VideoFrameScheduler = {
+  requestVideoFrameCallback?: (
+    callback: (now: number, metadata: { mediaTime: number }) => void,
+  ) => number
+  cancelVideoFrameCallback?: (handle: number) => void
+}
 type CinematicRecoveryWindow = Window & {
   __lumeraCinematicTransitionRecovery?: {
     cancel?: () => void
@@ -81,8 +89,13 @@ const prepareVideo = async (
     throw new Error('Selected cinematic video source is not supported by this browser.')
   }
 
-  video.src = CINEMATIC_SOURCE
-  video.load()
+  const expectedSource = new URL(CINEMATIC_SOURCE, window.location.href).href
+  if (video.src !== expectedSource && video.currentSrc !== expectedSource) {
+    video.src = CINEMATIC_SOURCE
+    video.load()
+  } else if (video.networkState === HTMLMediaElement.NETWORK_EMPTY) {
+    video.load()
+  }
 
   if (video.readyState < HTMLMediaElement.HAVE_METADATA) {
     await waitForEvent(video, 'loadedmetadata', signal)
@@ -93,16 +106,6 @@ const prepareVideo = async (
   if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
     await waitForEvent(video, 'loadeddata', signal)
   }
-  if (video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
-    await waitForEvent(video, 'canplay', signal)
-  }
-
-  const primingTime = Math.min(1 / (FRAME_RATE * 4), video.duration / 2)
-  video.currentTime = primingTime
-  await waitForEvent(video, 'seeked', signal)
-
-  video.currentTime = 0
-  await waitForEvent(video, 'seeked', signal)
   video.pause()
 
   return video.duration
@@ -245,8 +248,12 @@ export function useCinematicHeroTechnologyTransition(
       let scrubTimeline: gsap.core.Timeline | undefined
       let presenceTrigger: ScrollTriggerInstance | undefined
       let pageShowFrame = 0
-      let lastRequestedFrame = -1
+      let frameRequest = 0
+      let presentationCallback = 0
+      let desiredFrame = 0
+      let requestedFrame = 0
       let technologyContentLocked = false
+      const videoFrameScheduler = localVideo as unknown as VideoFrameScheduler
 
       const animatedTechnologyTargets = [
         ...technologyTitleLines,
@@ -254,7 +261,44 @@ export function useCinematicHeroTechnologyTransition(
         ...technologyCapabilities,
       ]
       const keepPaused = () => localVideo.pause()
+      const cancelPresentationCallback = () => {
+        if (presentationCallback && videoFrameScheduler.cancelVideoFrameCallback) {
+          videoFrameScheduler.cancelVideoFrameCallback(presentationCallback)
+        }
+        presentationCallback = 0
+      }
+      const confirmPresentedFrame = (frame: number) => {
+        if (frame !== requestedFrame) return
+        if (desiredFrame !== frame) scheduleFrameRequest()
+      }
+      const requestPresentationConfirmation = (frame: number) => {
+        cancelPresentationCallback()
+        if (!videoFrameScheduler.requestVideoFrameCallback) return
+
+        presentationCallback = videoFrameScheduler.requestVideoFrameCallback((_now, metadata) => {
+          presentationCallback = 0
+          confirmPresentedFrame(Math.round(metadata.mediaTime * FRAME_RATE))
+        })
+      }
+      const flushFrameRequest = () => {
+        frameRequest = 0
+        if (disposed || desiredFrame === requestedFrame) return
+
+        requestedFrame = desiredFrame
+        localVideo.pause()
+        localVideo.currentTime = requestedFrame / FRAME_RATE
+        requestPresentationConfirmation(requestedFrame)
+      }
+      function scheduleFrameRequest() {
+        if (frameRequest || disposed) return
+        frameRequest = requestAnimationFrame(flushFrameRequest)
+      }
+      const handleSeeked = () => {
+        if (videoFrameScheduler.requestVideoFrameCallback) return
+        confirmPresentedFrame(Math.round(localVideo.currentTime * FRAME_RATE))
+      }
       localVideo.addEventListener('play', keepPaused)
+      localVideo.addEventListener('seeked', handleSeeked)
 
       const getScrollDistance = () => localHero.offsetHeight * SCROLL_LENGTH
       const getSpacerHeight = () => getScrollDistance() - localHero.offsetHeight
@@ -347,11 +391,14 @@ export function useCinematicHeroTechnologyTransition(
         preparationController.abort()
         cancelAnimationFrame(pageShowFrame)
         cancelAnimationFrame(anchorAlignmentFrame)
+        cancelAnimationFrame(frameRequest)
+        cancelPresentationCallback()
         scrubTimeline?.scrollTrigger?.kill(true)
         scrubTimeline?.kill()
         presenceTrigger?.kill(true)
         gsapContext?.revert()
         localVideo.removeEventListener('play', keepPaused)
+        localVideo.removeEventListener('seeked', handleSeeked)
         window.removeEventListener('pageshow', handlePageShow)
         pendingTechnologyAnchor = false
         clearCinematicState()
@@ -364,22 +411,22 @@ export function useCinematicHeroTechnologyTransition(
         try {
           const duration = await prepareVideo(localVideo, signal)
           if (disposed || destroyed || signal.aborted) return
+          if (duration < LAST_FRAME / FRAME_RATE) {
+            throw new Error('Cinematic scrub video does not contain the complete frame range.')
+          }
           if (!document.documentElement.classList.contains(PREPAINT_CLASS)) {
             releaseVideo()
             return
           }
 
-          const frameCount = Math.max(2, Math.round(duration * FRAME_RATE))
+          desiredFrame = Math.round(localVideo.currentTime * FRAME_RATE)
+          requestedFrame = desiredFrame
           syncVideoToProgress = (progress: number) => {
-            const frame = Math.round(gsap.utils.clamp(0, 1, progress) * (frameCount - 1))
-            if (frame === lastRequestedFrame) return
+            const frame = Math.round(gsap.utils.clamp(0, 1, progress) * LAST_FRAME)
+            if (frame === desiredFrame && frame === requestedFrame) return
 
-            lastRequestedFrame = frame
-            localVideo.pause()
-            localVideo.currentTime = Math.min(
-              frame / FRAME_RATE,
-              duration - 1 / (FRAME_RATE * 2),
-            )
+            desiredFrame = frame
+            scheduleFrameRequest()
           }
 
           gsapContext = gsap.context(() => {
