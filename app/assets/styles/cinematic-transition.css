@@ -52,6 +52,55 @@
     pointer-events: none;
   }
 
+  html.cinematic-transition-prepaint .luxury-hero__title-block,
+  .hero-technology-sequence[data-cinematic-transition='active'] .luxury-hero__title-block {
+    isolation: isolate;
+  }
+
+  html.cinematic-transition-prepaint .luxury-hero__title-block::before,
+  .hero-technology-sequence[data-cinematic-transition='active'] .luxury-hero__title-block::before {
+    position: absolute;
+    z-index: -1;
+    top: 48%;
+    left: 50%;
+    width: clamp(46rem, 62vw, 60rem);
+    height: clamp(28rem, 64svh, 36rem);
+    background:
+      radial-gradient(
+        ellipse 62% 58% at 48% 46%,
+        rgba(250, 248, 242, 0.72) 0%,
+        rgba(249, 247, 242, 0.48) 34%,
+        rgba(248, 247, 243, 0.18) 58%,
+        transparent 76%
+      ),
+      radial-gradient(
+        ellipse 76% 68% at 54% 58%,
+        rgba(246, 244, 239, 0.34) 0%,
+        rgba(246, 244, 239, 0.12) 52%,
+        transparent 80%
+      );
+    content: '';
+    translate: -50% -50%;
+    pointer-events: none;
+  }
+
+  html.cinematic-transition-prepaint .luxury-hero__title,
+  .hero-technology-sequence[data-cinematic-transition='active'] .luxury-hero__title {
+    color: #05162b;
+  }
+
+  html.cinematic-transition-prepaint .luxury-hero__eyebrow,
+  .hero-technology-sequence[data-cinematic-transition='active'] .luxury-hero__eyebrow {
+    color: #123f70;
+  }
+
+  html.cinematic-transition-prepaint .luxury-hero__consultation p,
+  .hero-technology-sequence[data-cinematic-transition='active'] .luxury-hero__consultation p {
+    color: #102d49;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+  }
+
   .hero-technology-sequence[data-cinematic-transition='active'] {
     isolation: isolate;
     background: #02070e;
