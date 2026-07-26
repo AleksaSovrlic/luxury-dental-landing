@@ -13,11 +13,29 @@ const CINEMATIC_SOURCE = '/media/cinematic/hero-technology-transition-scrub.mp4'
 const CINEMATIC_SOURCE_TYPE = 'video/mp4'
 const PREPAINT_CLASS = 'cinematic-transition-prepaint'
 
-const HERO_EXIT_START = 3.55 / 6
-const HERO_EXIT_DURATION = 0.12
-const TECHNOLOGY_TITLE_START = 4.35 / 6
-const TECHNOLOGY_COPY_START = 4.9 / 6
-const TECHNOLOGY_CAPABILITIES_START = 5.35 / 6
+const progressForFrame = (frame: number) => frame / LAST_FRAME
+const framesToProgress = (frameCount: number) => frameCount / LAST_FRAME
+
+const HERO_EXIT_START_FRAME = 36
+const HERO_EXIT_END_FRAME = 45
+const TECHNOLOGY_REVEAL_START_FRAME = 121
+const TECHNOLOGY_COPY_START_FRAME = 126
+const TECHNOLOGY_CAPABILITIES_START_FRAME = 131
+const TECHNOLOGY_REVEAL_END_FRAME = 140
+
+const HERO_EXIT_START = progressForFrame(HERO_EXIT_START_FRAME)
+const HERO_EXIT_DURATION = framesToProgress(HERO_EXIT_END_FRAME - HERO_EXIT_START_FRAME)
+const TECHNOLOGY_TITLE_START = progressForFrame(TECHNOLOGY_REVEAL_START_FRAME)
+
+const TECHNOLOGY_TITLE_DURATION = framesToProgress(11)
+const TECHNOLOGY_TITLE_STAGGER = framesToProgress(1)
+const TECHNOLOGY_COPY_START = progressForFrame(TECHNOLOGY_COPY_START_FRAME)
+const TECHNOLOGY_COPY_DURATION = framesToProgress(9)
+const TECHNOLOGY_CAPABILITIES_START = progressForFrame(
+  TECHNOLOGY_CAPABILITIES_START_FRAME,
+)
+const TECHNOLOGY_CAPABILITY_DURATION = framesToProgress(7)
+const TECHNOLOGY_CAPABILITY_STAGGER = framesToProgress(1)
 
 type ScrollTriggerModule = typeof import('gsap/ScrollTrigger')
 type ScrollTriggerPlugin = ScrollTriggerModule['ScrollTrigger']
@@ -196,6 +214,7 @@ export function useCinematicHeroTechnologyTransition(
       const heroContent = localRoot.querySelector<HTMLElement>('[data-hero-transition="content"]')
       const spacerElement = localRoot.querySelector<HTMLElement>('[data-hero-technology-spacer]')
       const technologySection = localRoot.querySelector<HTMLElement>('[data-technology-section]')
+      const technologyStage = localRoot.querySelector<HTMLElement>('[data-technology-stage]')
       const technologyContent = localRoot.querySelector<HTMLElement>('[data-technology-content]')
       const technologyTitleLines = Array.from(
         localRoot.querySelectorAll<HTMLElement>('[data-technology-introduction] h2 span'),
@@ -221,6 +240,7 @@ export function useCinematicHeroTechnologyTransition(
         && heroContent
         && spacerElement
         && technologySection
+        && technologyStage
         && technologyContent
         && technologyCopy
         && humanCareSection
@@ -236,7 +256,7 @@ export function useCinematicHeroTechnologyTransition(
       const localHero = heroElement!
       const localHeroContent = heroContent!
       const localSpacer = spacerElement!
-      const localTechnologySection = technologySection!
+      const localTechnologyStage = technologyStage!
       const localTechnologyContent = technologyContent!
       const localTechnologyCopy = technologyCopy!
       const localHumanCareSection = humanCareSection!
@@ -253,9 +273,12 @@ export function useCinematicHeroTechnologyTransition(
       let desiredFrame = 0
       let requestedFrame = 0
       let technologyContentLocked = false
+      let heroForegroundInteractive = true
+      let technologyForegroundInteractive = true
       const videoFrameScheduler = localVideo as unknown as VideoFrameScheduler
 
       const animatedTechnologyTargets = [
+        localTechnologyContent,
         ...technologyTitleLines,
         localTechnologyCopy,
         ...technologyCapabilities,
@@ -306,27 +329,73 @@ export function useCinematicHeroTechnologyTransition(
         gsap.set(localSpacer, { height: getSpacerHeight() })
       }
       const clearTechnologyPosition = () => {
+        gsap.set(localTechnologyStage, {
+          clearProps: 'position,inset,top,right,bottom,left,width,height,zIndex,pointerEvents',
+        })
         gsap.set(localTechnologyContent, {
           clearProps: 'position,inset,top,right,bottom,left,width,height,maxWidth,margin,zIndex,pointerEvents',
         })
         technologyContentLocked = false
       }
+      const setHeroForegroundInteractive = (interactive: boolean) => {
+        if (heroForegroundInteractive === interactive) return
+
+        heroForegroundInteractive = interactive
+        localHeroContent.inert = !interactive
+        if (interactive) {
+          localHeroContent.removeAttribute('aria-hidden')
+          localHeroContent.style.removeProperty('pointer-events')
+        } else {
+          localHeroContent.setAttribute('aria-hidden', 'true')
+          localHeroContent.style.pointerEvents = 'none'
+        }
+      }
+      const setTechnologyForegroundInteractive = (interactive: boolean) => {
+        if (technologyForegroundInteractive === interactive) return
+
+        technologyForegroundInteractive = interactive
+        localTechnologyContent.inert = !interactive
+        if (interactive) {
+          localTechnologyContent.removeAttribute('aria-hidden')
+        } else {
+          localTechnologyContent.setAttribute('aria-hidden', 'true')
+        }
+      }
+      const syncForegroundInteractivity = (progress: number) => {
+        const frame = Math.round(gsap.utils.clamp(0, 1, progress) * LAST_FRAME)
+        setHeroForegroundInteractive(frame < HERO_EXIT_END_FRAME)
+        setTechnologyForegroundInteractive(frame >= TECHNOLOGY_REVEAL_END_FRAME)
+      }
+      const technologyForegroundEase = gsap.parseEase('power1.out')
+      const syncTechnologyForegroundOpacity = (progress: number) => {
+        const timelineFrame = gsap.utils.clamp(0, 1, progress) * LAST_FRAME
+        const revealProgress = gsap.utils.clamp(
+          0,
+          1,
+          (timelineFrame - TECHNOLOGY_REVEAL_START_FRAME)
+          / (TECHNOLOGY_REVEAL_END_FRAME - TECHNOLOGY_REVEAL_START_FRAME),
+        )
+        gsap.set(localTechnologyContent, {
+          opacity: technologyForegroundEase(revealProgress),
+        })
+      }
+      const restoreForegroundInteractivity = () => {
+        heroForegroundInteractive = true
+        technologyForegroundInteractive = true
+        localHeroContent.inert = false
+        localTechnologyContent.inert = false
+        localHeroContent.removeAttribute('aria-hidden')
+        localTechnologyContent.removeAttribute('aria-hidden')
+        localHeroContent.style.removeProperty('pointer-events')
+      }
       const lockTechnologyContent = () => {
         if (technologyContentLocked) return
 
         clearTechnologyPosition()
-        const sectionRect = localTechnologySection.getBoundingClientRect()
-        const contentRect = localTechnologyContent.getBoundingClientRect()
-
-        gsap.set(localTechnologyContent, {
+        gsap.set(localTechnologyStage, {
           position: 'fixed',
-          inset: 'auto',
-          top: contentRect.top - sectionRect.top,
-          left: contentRect.left,
-          width: contentRect.width,
-          height: contentRect.height,
-          maxWidth: 'none',
-          margin: 0,
+          inset: 0,
+          width: '100%',
           zIndex: 2,
           pointerEvents: 'none',
         })
@@ -350,10 +419,13 @@ export function useCinematicHeroTechnologyTransition(
         })
         gsap.set(localSpacer, { clearProps: 'height' })
         gsap.set(localStage, { clearProps: 'opacity,visibility,willChange' })
-        gsap.set(localHeroContent, { clearProps: 'opacity,transform,willChange' })
+        gsap.set(localHeroContent, {
+          clearProps: 'opacity,transform,willChange,pointerEvents',
+        })
         gsap.set(animatedTechnologyTargets, {
           clearProps: 'opacity,transform,clipPath,willChange',
         })
+        restoreForegroundInteractivity()
         clearTechnologyPosition()
       }
       const releaseVideo = () => {
@@ -365,6 +437,8 @@ export function useCinematicHeroTechnologyTransition(
       const settleAtTechnology = () => {
         scrubTimeline?.progress(1)
         syncVideoToProgress(1)
+        syncForegroundInteractivity(1)
+        syncTechnologyForegroundOpacity(1)
         clearWillChange()
         gsap.set(animatedTechnologyTargets, {
           clearProps: 'opacity,transform,clipPath,willChange',
@@ -374,6 +448,8 @@ export function useCinematicHeroTechnologyTransition(
       const settleAtHero = () => {
         scrubTimeline?.progress(0)
         syncVideoToProgress(0)
+        syncForegroundInteractivity(0)
+        syncTechnologyForegroundOpacity(0)
         clearWillChange()
         clearTechnologyPosition()
       }
@@ -439,13 +515,14 @@ export function useCinematicHeroTechnologyTransition(
             gsap.set(localStage, { opacity: 1, visibility: 'visible' })
             releasePrepaint()
             applyLayoutCompensation()
+            gsap.set(localTechnologyContent, { opacity: 0 })
             gsap.set(technologyTitleLines, {
-              opacity: 0,
               yPercent: 22,
               clipPath: 'inset(100% 0% 0% 0%)',
             })
             gsap.set(localTechnologyCopy, { opacity: 0, y: 14 })
             gsap.set(technologyCapabilities, { opacity: 0, y: 14 })
+            syncForegroundInteractivity(0)
 
             scrubTimeline = gsap.timeline({
               defaults: { ease: 'none' },
@@ -465,9 +542,15 @@ export function useCinematicHeroTechnologyTransition(
                 },
                 onRefresh: self => {
                   syncVideoToProgress(self.progress)
+                  syncForegroundInteractivity(self.progress)
+                  syncTechnologyForegroundOpacity(self.progress)
                   if (self.progress > 0 && self.progress < 1) lockTechnologyContent()
                 },
-                onUpdate: self => syncVideoToProgress(self.progress),
+                onUpdate: self => {
+                  syncVideoToProgress(self.progress)
+                  syncForegroundInteractivity(self.progress)
+                  syncTechnologyForegroundOpacity(self.progress)
+                },
                 onEnter: () => {
                   lockTechnologyContent()
                   applyWillChange()
@@ -482,23 +565,28 @@ export function useCinematicHeroTechnologyTransition(
               },
             })
 
+            const choreographyClock = { progress: 0 }
             scrubTimeline
+              .to(choreographyClock, {
+                progress: 1,
+                duration: 1,
+                ease: 'none',
+              }, 0)
               .to(localHeroContent, {
                 opacity: 0,
-                y: -32,
+                y: -18,
                 duration: HERO_EXIT_DURATION,
                 ease: 'power2.inOut',
               }, HERO_EXIT_START)
+
               .fromTo(technologyTitleLines, {
-                opacity: 0,
                 yPercent: 22,
                 clipPath: 'inset(100% 0% 0% 0%)',
               }, {
-                opacity: 1,
                 yPercent: 0,
                 clipPath: 'inset(0% 0% 0% 0%)',
-                duration: 0.125,
-                stagger: 0.018,
+                duration: TECHNOLOGY_TITLE_DURATION,
+                stagger: TECHNOLOGY_TITLE_STAGGER,
                 ease: 'power3.out',
               }, TECHNOLOGY_TITLE_START)
               .fromTo(localTechnologyCopy, {
@@ -507,7 +595,7 @@ export function useCinematicHeroTechnologyTransition(
               }, {
                 opacity: 1,
                 y: 0,
-                duration: 0.1,
+                duration: TECHNOLOGY_COPY_DURATION,
                 ease: 'power2.out',
               }, TECHNOLOGY_COPY_START)
               .fromTo(technologyCapabilities, {
@@ -516,8 +604,8 @@ export function useCinematicHeroTechnologyTransition(
               }, {
                 opacity: 1,
                 y: 0,
-                duration: 0.075,
-                stagger: 0.015,
+                duration: TECHNOLOGY_CAPABILITY_DURATION,
+                stagger: TECHNOLOGY_CAPABILITY_STAGGER,
                 ease: 'power3.out',
               }, TECHNOLOGY_CAPABILITIES_START)
 
@@ -541,9 +629,12 @@ export function useCinematicHeroTechnologyTransition(
 
           activeTimeline.scrollTrigger?.refresh()
           presenceTrigger?.refresh()
-          syncVideoToProgress(activeTimeline.scrollTrigger?.progress ?? 0)
+          const initialProgress = activeTimeline.scrollTrigger?.progress ?? 0
+          syncVideoToProgress(initialProgress)
+          syncForegroundInteractivity(initialProgress)
+          syncTechnologyForegroundOpacity(initialProgress)
 
-          if ((activeTimeline.scrollTrigger?.progress ?? 0) < 1) {
+          if (initialProgress < 1) {
             lockTechnologyContent()
           } else {
             settleAtTechnology()
