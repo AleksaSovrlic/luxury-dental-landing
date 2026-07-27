@@ -2,40 +2,83 @@ import { gsap } from 'gsap'
 import { nextTick, onBeforeUnmount, onMounted, type Ref } from 'vue'
 
 const DESKTOP_QUERY = '(min-width: 1025px)'
+const MOBILE_QUERY = '(max-width: 640px)'
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 const SCRUB_TRIGGER_ID = 'lumera-cinematic-hero-technology-transition'
 const PRESENCE_TRIGGER_ID = 'lumera-cinematic-technology-presence'
-const SCROLL_LENGTH = 1.8
-const FRAME_RATE = 24
-const FRAME_COUNT = 144
-const LAST_FRAME = FRAME_COUNT - 1
-const CINEMATIC_SOURCE = '/media/cinematic/hero-technology-transition-scrub.mp4'
 const CINEMATIC_SOURCE_TYPE = 'video/mp4'
 const PREPAINT_CLASS = 'cinematic-transition-prepaint'
+const MOBILE_STATE_ATTRIBUTE = 'data-cinematic-mobile'
+const MOBILE_FALLBACK_EVENT = 'lumera:cinematic-mobile-fallback'
+const MOBILE_CLAIM_EVENT = 'lumera:cinematic-mobile-claim'
+const HERO_TRANSITION_REQUEST_EVENT = 'lumera:hero-transition-request'
 
-const progressForFrame = (frame: number) => frame / LAST_FRAME
-const framesToProgress = (frameCount: number) => frameCount / LAST_FRAME
+type CinematicMode = 'desktop' | 'mobile'
+type CinematicConfig = {
+  mode: CinematicMode
+  source: string
+  frameRate: number
+  frameCount: number
+  scrollLength: number
+  videoEndProgress: number
+  heroExitStartFrame: number
+  heroExitEndFrame: number
+  technologyRevealStartFrame: number
+  technologyCopyStartFrame: number
+  technologyCapabilitiesStartFrame: number
+  technologyRevealEndFrame: number
+  technologyTitleDurationFrames: number
+  technologyCopyDurationFrames: number
+  technologyCapabilityDurationFrames: number
+}
 
-const HERO_EXIT_START_FRAME = 36
-const HERO_EXIT_END_FRAME = 45
-const TECHNOLOGY_REVEAL_START_FRAME = 121
-const TECHNOLOGY_COPY_START_FRAME = 126
-const TECHNOLOGY_CAPABILITIES_START_FRAME = 131
-const TECHNOLOGY_REVEAL_END_FRAME = 140
+const DESKTOP_CONFIG: CinematicConfig = {
+  mode: 'desktop',
+  source: '/media/cinematic/hero-technology-transition-scrub.mp4',
+  frameRate: 24,
+  frameCount: 144,
+  scrollLength: 1.8,
+  videoEndProgress: 1,
+  heroExitStartFrame: 36,
+  heroExitEndFrame: 45,
+  technologyRevealStartFrame: 121,
+  technologyCopyStartFrame: 126,
+  technologyCapabilitiesStartFrame: 131,
+  technologyRevealEndFrame: 140,
+  technologyTitleDurationFrames: 11,
+  technologyCopyDurationFrames: 9,
+  technologyCapabilityDurationFrames: 7,
+}
 
-const HERO_EXIT_START = progressForFrame(HERO_EXIT_START_FRAME)
-const HERO_EXIT_DURATION = framesToProgress(HERO_EXIT_END_FRAME - HERO_EXIT_START_FRAME)
-const TECHNOLOGY_TITLE_START = progressForFrame(TECHNOLOGY_REVEAL_START_FRAME)
+const MOBILE_CONFIG: CinematicConfig = {
+  mode: 'mobile',
+  source: '/media/cinematic/hero-technology-transition-mobile-scrub.mp4',
+  frameRate: 24,
+  frameCount: 167,
+  scrollLength: 2.7,
+  videoEndProgress: 0.82,
+  heroExitStartFrame: 42,
+  heroExitEndFrame: 52,
+  technologyRevealStartFrame: 144,
+  technologyCopyStartFrame: 156,
+  technologyCapabilitiesStartFrame: 166,
+  technologyRevealEndFrame: 166,
+  technologyTitleDurationFrames: 20,
+  technologyCopyDurationFrames: 17,
+  technologyCapabilityDurationFrames: 15,
+}
 
-const TECHNOLOGY_TITLE_DURATION = framesToProgress(11)
-const TECHNOLOGY_TITLE_STAGGER = framesToProgress(1)
-const TECHNOLOGY_COPY_START = progressForFrame(TECHNOLOGY_COPY_START_FRAME)
-const TECHNOLOGY_COPY_DURATION = framesToProgress(9)
-const TECHNOLOGY_CAPABILITIES_START = progressForFrame(
-  TECHNOLOGY_CAPABILITIES_START_FRAME,
-)
-const TECHNOLOGY_CAPABILITY_DURATION = framesToProgress(7)
-const TECHNOLOGY_CAPABILITY_STAGGER = framesToProgress(1)
+const MOBILE_TECHNOLOGY_ANCHOR_PROGRESS = 0.97
+const MOBILE_TECHNOLOGY_TIMING = {
+  copyStart: 0.77,
+  capabilitiesStart: 0.825,
+  revealEnd: 0.94,
+  titleDuration: 0.1,
+  titleStagger: 0.015,
+  copyDuration: 0.085,
+  capabilityDuration: 0.075,
+  capabilityStagger: 0.018,
+} as const
 
 type ScrollTriggerModule = typeof import('gsap/ScrollTrigger')
 type ScrollTriggerPlugin = ScrollTriggerModule['ScrollTrigger']
@@ -58,6 +101,12 @@ const releasePrepaint = () => {
   const recoveryWindow = window as CinematicRecoveryWindow
   recoveryWindow.__lumeraCinematicTransitionRecovery?.cancel?.()
   delete recoveryWindow.__lumeraCinematicTransitionRecovery
+}
+
+const activateMobileFallback = () => {
+  document.documentElement.setAttribute(MOBILE_STATE_ATTRIBUTE, 'fallback')
+  releasePrepaint()
+  document.dispatchEvent(new CustomEvent(MOBILE_FALLBACK_EVENT))
 }
 
 const waitForEvent = (
@@ -95,6 +144,7 @@ const waitForEvent = (
 
 const prepareVideo = async (
   video: HTMLVideoElement,
+  source: string,
   signal: AbortSignal,
 ) => {
   video.pause()
@@ -107,9 +157,9 @@ const prepareVideo = async (
     throw new Error('Selected cinematic video source is not supported by this browser.')
   }
 
-  const expectedSource = new URL(CINEMATIC_SOURCE, window.location.href).href
+  const expectedSource = new URL(source, window.location.href).href
   if (video.src !== expectedSource && video.currentSrc !== expectedSource) {
-    video.src = CINEMATIC_SOURCE
+    video.src = source
     video.load()
   } else if (video.networkState === HTMLMediaElement.NETWORK_EMPTY) {
     video.load()
@@ -140,11 +190,31 @@ export function useCinematicHeroTechnologyTransition(
   let matchMediaContext: gsap.MatchMedia | undefined
   let anchorAlignmentFrame = 0
   let pendingTechnologyAnchor = false
+  let initialViewportWasMobile = false
+  let mobileInitializedOnce = false
   let destroyed = false
   let removeAnchorListener = () => {}
 
   onMounted(async () => {
     if (!import.meta.client) return
+
+    initialViewportWasMobile = window.matchMedia(MOBILE_QUERY).matches
+    if (initialViewportWasMobile) {
+      document.documentElement.setAttribute(
+        MOBILE_STATE_ATTRIBUTE,
+        window.matchMedia(REDUCED_MOTION_QUERY).matches ? 'fallback' : 'available',
+      )
+    }
+    const releaseInitialization = () => {
+      if (
+        window.matchMedia(MOBILE_QUERY).matches
+        && !window.matchMedia(REDUCED_MOTION_QUERY).matches
+      ) {
+        activateMobileFallback()
+      } else {
+        releasePrepaint()
+      }
+    }
 
     await nextTick()
     stageElement = stageRef.value
@@ -152,7 +222,7 @@ export function useCinematicHeroTechnologyTransition(
     rootElement = stageElement?.closest<HTMLElement>('[data-hero-technology-sequence]') ?? null
 
     if (!stageElement || !videoElement || !rootElement) {
-      releasePrepaint()
+      releaseInitialization()
       return
     }
 
@@ -160,11 +230,11 @@ export function useCinematicHeroTechnologyTransition(
     try {
       scrollTriggerModule = await import('gsap/ScrollTrigger')
     } catch {
-      releasePrepaint()
+      releaseInitialization()
       return
     }
     if (destroyed) {
-      releasePrepaint()
+      releaseInitialization()
       return
     }
 
@@ -175,7 +245,9 @@ export function useCinematicHeroTechnologyTransition(
       const target = event.target
       if (!(target instanceof Element)) return
       if (!target.closest<HTMLAnchorElement>('a[href="#technology"]')) return
-      if (!window.matchMedia(DESKTOP_QUERY).matches) return
+      const cinematicViewport = window.matchMedia(DESKTOP_QUERY).matches
+        || window.matchMedia(MOBILE_QUERY).matches
+      if (!cinematicViewport) return
       if (window.matchMedia(REDUCED_MOTION_QUERY).matches) return
 
       pendingTechnologyAnchor = true
@@ -185,7 +257,13 @@ export function useCinematicHeroTechnologyTransition(
       cancelAnimationFrame(anchorAlignmentFrame)
       anchorAlignmentFrame = requestAnimationFrame(() => {
         pendingTechnologyAnchor = false
-        window.scrollTo({ top: activeTrigger.end, behavior: 'auto' })
+        const anchorProgress = window.matchMedia(MOBILE_QUERY).matches
+          ? MOBILE_TECHNOLOGY_ANCHOR_PROGRESS
+          : 1
+        window.scrollTo({
+          top: activeTrigger.start + (activeTrigger.end - activeTrigger.start) * anchorProgress,
+          behavior: 'auto',
+        })
       })
     }
     document.addEventListener('click', handleTechnologyAnchor)
@@ -196,16 +274,62 @@ export function useCinematicHeroTechnologyTransition(
     matchMediaContext = gsap.matchMedia()
     matchMediaContext.add({
       desktop: DESKTOP_QUERY,
+      mobile: MOBILE_QUERY,
       reduce: REDUCED_MOTION_QUERY,
     }, (matchContext) => {
-      if (!matchContext.conditions?.desktop || matchContext.conditions?.reduce) {
+      const desktop = Boolean(matchContext.conditions?.desktop)
+      const mobile = Boolean(matchContext.conditions?.mobile)
+      if (matchContext.conditions?.reduce || (!desktop && !mobile)) {
+        if (mobile) document.documentElement.setAttribute(MOBILE_STATE_ATTRIBUTE, 'fallback')
         releasePrepaint()
         return
+      }
+      if (mobile) {
+        document.documentElement.setAttribute(MOBILE_STATE_ATTRIBUTE, 'available')
+        document.dispatchEvent(new CustomEvent(MOBILE_CLAIM_EVENT))
       }
       if (!stageElement || !videoElement || !rootElement || !scrollTrigger) {
-        releasePrepaint()
+        if (mobile) activateMobileFallback()
+        else releasePrepaint()
         return
       }
+
+      const config = desktop ? DESKTOP_CONFIG : MOBILE_CONFIG
+      const lastFrame = config.frameCount - 1
+      const progressForVideoFrame = (frame: number) => (
+        config.videoEndProgress * frame / lastFrame
+      )
+      const framesToVideoProgress = (frameCount: number) => (
+        config.videoEndProgress * frameCount / lastFrame
+      )
+      const heroExitStart = progressForVideoFrame(config.heroExitStartFrame)
+      const heroExitEnd = progressForVideoFrame(config.heroExitEndFrame)
+      const heroExitDuration = heroExitEnd - heroExitStart
+      const technologyTitleStart = progressForVideoFrame(config.technologyRevealStartFrame)
+      const technologyTitleDuration = mobile
+        ? MOBILE_TECHNOLOGY_TIMING.titleDuration
+        : framesToVideoProgress(config.technologyTitleDurationFrames)
+      const technologyTitleStagger = mobile
+        ? MOBILE_TECHNOLOGY_TIMING.titleStagger
+        : framesToVideoProgress(1)
+      const technologyCopyStart = mobile
+        ? MOBILE_TECHNOLOGY_TIMING.copyStart
+        : progressForVideoFrame(config.technologyCopyStartFrame)
+      const technologyCopyDuration = mobile
+        ? MOBILE_TECHNOLOGY_TIMING.copyDuration
+        : framesToVideoProgress(config.technologyCopyDurationFrames)
+      const technologyCapabilitiesStart = mobile
+        ? MOBILE_TECHNOLOGY_TIMING.capabilitiesStart
+        : progressForVideoFrame(config.technologyCapabilitiesStartFrame)
+      const technologyCapabilityDuration = mobile
+        ? MOBILE_TECHNOLOGY_TIMING.capabilityDuration
+        : framesToVideoProgress(config.technologyCapabilityDurationFrames)
+      const technologyCapabilityStagger = mobile
+        ? MOBILE_TECHNOLOGY_TIMING.capabilityStagger
+        : framesToVideoProgress(1)
+      const technologyRevealEnd = mobile
+        ? MOBILE_TECHNOLOGY_TIMING.revealEnd
+        : progressForVideoFrame(config.technologyRevealEndFrame)
 
       const localStage = stageElement
       const localVideo = videoElement
@@ -249,7 +373,8 @@ export function useCinematicHeroTechnologyTransition(
         && legacyVisualTargets.every(Boolean),
       )
       if (!targetsAreValid) {
-        releasePrepaint()
+        if (mobile) activateMobileFallback()
+        else releasePrepaint()
         return
       }
 
@@ -275,6 +400,12 @@ export function useCinematicHeroTechnologyTransition(
       let technologyContentLocked = false
       let heroForegroundInteractive = true
       let technologyForegroundInteractive = true
+      let mobileScenePhase: 'transition' | 'technology' | undefined
+      let introHandoffRequested = false
+      let stableViewportHeight = Math.round(window.visualViewport?.height ?? window.innerHeight)
+      let stableViewportWidth = window.innerWidth
+      let resizeFrame = 0
+      let resizeSettleFrame = 0
       const videoFrameScheduler = localVideo as unknown as VideoFrameScheduler
 
       const animatedTechnologyTargets = [
@@ -300,7 +431,7 @@ export function useCinematicHeroTechnologyTransition(
 
         presentationCallback = videoFrameScheduler.requestVideoFrameCallback((_now, metadata) => {
           presentationCallback = 0
-          confirmPresentedFrame(Math.round(metadata.mediaTime * FRAME_RATE))
+          confirmPresentedFrame(Math.round(metadata.mediaTime * config.frameRate))
         })
       }
       const flushFrameRequest = () => {
@@ -309,7 +440,7 @@ export function useCinematicHeroTechnologyTransition(
 
         requestedFrame = desiredFrame
         localVideo.pause()
-        localVideo.currentTime = requestedFrame / FRAME_RATE
+        localVideo.currentTime = requestedFrame / config.frameRate
         requestPresentationConfirmation(requestedFrame)
       }
       function scheduleFrameRequest() {
@@ -318,15 +449,45 @@ export function useCinematicHeroTechnologyTransition(
       }
       const handleSeeked = () => {
         if (videoFrameScheduler.requestVideoFrameCallback) return
-        confirmPresentedFrame(Math.round(localVideo.currentTime * FRAME_RATE))
+        confirmPresentedFrame(Math.round(localVideo.currentTime * config.frameRate))
       }
       localVideo.addEventListener('play', keepPaused)
       localVideo.addEventListener('seeked', handleSeeked)
 
-      const getScrollDistance = () => localHero.offsetHeight * SCROLL_LENGTH
-      const getSpacerHeight = () => getScrollDistance() - localHero.offsetHeight
+      const getScrollDistance = () => (
+        mobile
+          ? stableViewportHeight * config.scrollLength
+          : localHero.offsetHeight * config.scrollLength
+      )
+      const hasReachedSceneHandoff = (progress: number) => (
+        progress >= (
+          mobile
+            ? 1 - 1 / Math.max(1, getScrollDistance())
+            : 1
+        )
+      )
+      const getSpacerHeight = () => Math.max(
+        0,
+        getScrollDistance() - localHero.offsetHeight,
+      )
       const applyLayoutCompensation = () => {
         gsap.set(localSpacer, { height: getSpacerHeight() })
+      }
+      const setMobileScenePhase = (phase: 'transition' | 'technology') => {
+        if (!mobile || mobileScenePhase === phase) return
+
+        mobileScenePhase = phase
+        localRoot.dataset.cinematicPhase = phase
+        if (phase === 'transition') {
+          gsap.set(localHumanCareSection, {
+            visibility: 'hidden',
+            pointerEvents: 'none',
+          })
+        } else {
+          gsap.set(localHumanCareSection, {
+            clearProps: 'visibility,pointerEvents',
+          })
+        }
       }
       const clearTechnologyPosition = () => {
         gsap.set(localTechnologyStage, {
@@ -361,19 +522,30 @@ export function useCinematicHeroTechnologyTransition(
           localTechnologyContent.setAttribute('aria-hidden', 'true')
         }
       }
+      const requestMobileIntroHandoff = (progress: number) => {
+        if (
+          !mobile
+          || introHandoffRequested
+          || progress <= 0
+          || localHero.dataset.heroIntro === 'complete'
+        ) return
+
+        introHandoffRequested = true
+        localHero.dispatchEvent(new CustomEvent(HERO_TRANSITION_REQUEST_EVENT))
+      }
       const syncForegroundInteractivity = (progress: number) => {
-        const frame = Math.round(gsap.utils.clamp(0, 1, progress) * LAST_FRAME)
-        setHeroForegroundInteractive(frame < HERO_EXIT_END_FRAME)
-        setTechnologyForegroundInteractive(frame >= TECHNOLOGY_REVEAL_END_FRAME)
+        const normalizedProgress = gsap.utils.clamp(0, 1, progress)
+        setHeroForegroundInteractive(normalizedProgress < heroExitEnd)
+        setTechnologyForegroundInteractive(normalizedProgress >= technologyRevealEnd)
       }
       const technologyForegroundEase = gsap.parseEase('power1.out')
       const syncTechnologyForegroundOpacity = (progress: number) => {
-        const timelineFrame = gsap.utils.clamp(0, 1, progress) * LAST_FRAME
+        const normalizedProgress = gsap.utils.clamp(0, 1, progress)
         const revealProgress = gsap.utils.clamp(
           0,
           1,
-          (timelineFrame - TECHNOLOGY_REVEAL_START_FRAME)
-          / (TECHNOLOGY_REVEAL_END_FRAME - TECHNOLOGY_REVEAL_START_FRAME),
+          (normalizedProgress - technologyTitleStart)
+          / (technologyRevealEnd - technologyTitleStart),
         )
         gsap.set(localTechnologyContent, {
           opacity: technologyForegroundEase(revealProgress),
@@ -413,7 +585,19 @@ export function useCinematicHeroTechnologyTransition(
       }
       const clearCinematicState = () => {
         releasePrepaint()
+        mobileScenePhase = undefined
         localRoot.removeAttribute('data-cinematic-transition')
+        localRoot.removeAttribute('data-cinematic-mode')
+        localRoot.removeAttribute('data-cinematic-phase')
+        if (
+          config.mode === 'mobile'
+          && document.documentElement.getAttribute(MOBILE_STATE_ATTRIBUTE) !== 'fallback'
+        ) {
+          document.documentElement.setAttribute(MOBILE_STATE_ATTRIBUTE, 'available')
+        }
+        gsap.set(localHumanCareSection, {
+          clearProps: 'visibility,pointerEvents',
+        })
         gsap.set(localLegacyVisualTargets, {
           clearProps: 'opacity,visibility,pointerEvents',
         })
@@ -444,6 +628,7 @@ export function useCinematicHeroTechnologyTransition(
           clearProps: 'opacity,transform,clipPath,willChange',
         })
         clearTechnologyPosition()
+        setMobileScenePhase('technology')
       }
       const settleAtHero = () => {
         scrubTimeline?.progress(0)
@@ -452,6 +637,19 @@ export function useCinematicHeroTechnologyTransition(
         syncTechnologyForegroundOpacity(0)
         clearWillChange()
         clearTechnologyPosition()
+        setMobileScenePhase('transition')
+      }
+      const syncMobileSceneHandoff = (progress: number) => {
+        if (!mobile) return
+
+        if (hasReachedSceneHandoff(progress)) {
+          clearWillChange()
+          clearTechnologyPosition()
+          setMobileScenePhase('technology')
+        } else {
+          setMobileScenePhase('transition')
+          if (progress > 0) lockTechnologyContent()
+        }
       }
       const handlePageShow = (event: PageTransitionEvent) => {
         if (!event.persisted) return
@@ -462,10 +660,30 @@ export function useCinematicHeroTechnologyTransition(
           scrollTrigger?.refresh()
         })
       }
+      const handleViewportResize = () => {
+        if (!mobile || disposed) return
+        const widthChanged = Math.abs(window.innerWidth - stableViewportWidth) >= 2
+        if (!widthChanged) return
+
+        cancelAnimationFrame(resizeFrame)
+        cancelAnimationFrame(resizeSettleFrame)
+        resizeFrame = requestAnimationFrame(() => {
+          resizeFrame = 0
+          resizeSettleFrame = requestAnimationFrame(() => {
+            resizeSettleFrame = 0
+            if (disposed) return
+            stableViewportWidth = window.innerWidth
+            stableViewportHeight = Math.round(window.visualViewport?.height ?? window.innerHeight)
+            scrollTrigger?.refresh()
+          })
+        })
+      }
       const cleanup = () => {
         disposed = true
         preparationController.abort()
         cancelAnimationFrame(pageShowFrame)
+        cancelAnimationFrame(resizeFrame)
+        cancelAnimationFrame(resizeSettleFrame)
         cancelAnimationFrame(anchorAlignmentFrame)
         cancelAnimationFrame(frameRequest)
         cancelPresentationCallback()
@@ -476,6 +694,7 @@ export function useCinematicHeroTechnologyTransition(
         localVideo.removeEventListener('play', keepPaused)
         localVideo.removeEventListener('seeked', handleSeeked)
         window.removeEventListener('pageshow', handlePageShow)
+        window.removeEventListener('resize', handleViewportResize)
         pendingTechnologyAnchor = false
         clearCinematicState()
         releaseVideo()
@@ -485,20 +704,31 @@ export function useCinematicHeroTechnologyTransition(
 
       const initialize = async () => {
         try {
-          const duration = await prepareVideo(localVideo, signal)
+          const duration = await prepareVideo(localVideo, config.source, signal)
           if (disposed || destroyed || signal.aborted) return
-          if (duration < LAST_FRAME / FRAME_RATE) {
+          if (duration < lastFrame / config.frameRate) {
             throw new Error('Cinematic scrub video does not contain the complete frame range.')
           }
-          if (!document.documentElement.classList.contains(PREPAINT_CLASS)) {
+          const canClaimWithoutPrepaint = mobile
+            && (mobileInitializedOnce || !initialViewportWasMobile)
+          if (
+            !document.documentElement.classList.contains(PREPAINT_CLASS)
+            && !canClaimWithoutPrepaint
+          ) {
             releaseVideo()
+            if (mobile) activateMobileFallback()
             return
           }
 
-          desiredFrame = Math.round(localVideo.currentTime * FRAME_RATE)
+          desiredFrame = Math.round(localVideo.currentTime * config.frameRate)
           requestedFrame = desiredFrame
           syncVideoToProgress = (progress: number) => {
-            const frame = Math.round(gsap.utils.clamp(0, 1, progress) * LAST_FRAME)
+            const videoProgress = gsap.utils.clamp(
+              0,
+              1,
+              progress / config.videoEndProgress,
+            )
+            const frame = Math.round(videoProgress * lastFrame)
             if (frame === desiredFrame && frame === requestedFrame) return
 
             desiredFrame = frame
@@ -512,7 +742,13 @@ export function useCinematicHeroTechnologyTransition(
               pointerEvents: 'none',
             })
             localRoot.dataset.cinematicTransition = 'active'
+            localRoot.dataset.cinematicMode = config.mode
+            if (mobile) {
+              mobileInitializedOnce = true
+              document.documentElement.setAttribute(MOBILE_STATE_ATTRIBUTE, 'active')
+            }
             gsap.set(localStage, { opacity: 1, visibility: 'visible' })
+            setMobileScenePhase('transition')
             releasePrepaint()
             applyLayoutCompensation()
             gsap.set(localTechnologyContent, { opacity: 0 })
@@ -541,21 +777,27 @@ export function useCinematicHeroTechnologyTransition(
                   applyLayoutCompensation()
                 },
                 onRefresh: self => {
+                  requestMobileIntroHandoff(self.progress)
                   syncVideoToProgress(self.progress)
                   syncForegroundInteractivity(self.progress)
                   syncTechnologyForegroundOpacity(self.progress)
-                  if (self.progress > 0 && self.progress < 1) lockTechnologyContent()
+                  syncMobileSceneHandoff(self.progress)
+                  if (self.progress > 0 && !hasReachedSceneHandoff(self.progress)) lockTechnologyContent()
                 },
                 onUpdate: self => {
+                  requestMobileIntroHandoff(self.progress)
                   syncVideoToProgress(self.progress)
                   syncForegroundInteractivity(self.progress)
                   syncTechnologyForegroundOpacity(self.progress)
+                  syncMobileSceneHandoff(self.progress)
                 },
                 onEnter: () => {
+                  setMobileScenePhase('transition')
                   lockTechnologyContent()
                   applyWillChange()
                 },
                 onEnterBack: () => {
+                  setMobileScenePhase('transition')
                   gsap.set(localStage, { visibility: 'visible' })
                   lockTechnologyContent()
                   applyWillChange()
@@ -575,9 +817,9 @@ export function useCinematicHeroTechnologyTransition(
               .to(localHeroContent, {
                 opacity: 0,
                 y: -18,
-                duration: HERO_EXIT_DURATION,
+                duration: heroExitDuration,
                 ease: 'power2.inOut',
-              }, HERO_EXIT_START)
+              }, heroExitStart)
 
               .fromTo(technologyTitleLines, {
                 yPercent: 22,
@@ -585,29 +827,29 @@ export function useCinematicHeroTechnologyTransition(
               }, {
                 yPercent: 0,
                 clipPath: 'inset(0% 0% 0% 0%)',
-                duration: TECHNOLOGY_TITLE_DURATION,
-                stagger: TECHNOLOGY_TITLE_STAGGER,
+                duration: technologyTitleDuration,
+                stagger: technologyTitleStagger,
                 ease: 'power3.out',
-              }, TECHNOLOGY_TITLE_START)
+              }, technologyTitleStart)
               .fromTo(localTechnologyCopy, {
                 opacity: 0,
                 y: 14,
               }, {
                 opacity: 1,
                 y: 0,
-                duration: TECHNOLOGY_COPY_DURATION,
+                duration: technologyCopyDuration,
                 ease: 'power2.out',
-              }, TECHNOLOGY_COPY_START)
+              }, technologyCopyStart)
               .fromTo(technologyCapabilities, {
                 opacity: 0,
                 y: 14,
               }, {
                 opacity: 1,
                 y: 0,
-                duration: TECHNOLOGY_CAPABILITY_DURATION,
-                stagger: TECHNOLOGY_CAPABILITY_STAGGER,
+                duration: technologyCapabilityDuration,
+                stagger: technologyCapabilityStagger,
                 ease: 'power3.out',
-              }, TECHNOLOGY_CAPABILITIES_START)
+              }, technologyCapabilitiesStart)
 
             presenceTrigger = scrollTrigger!.create({
               id: PRESENCE_TRIGGER_ID,
@@ -630,24 +872,32 @@ export function useCinematicHeroTechnologyTransition(
           activeTimeline.scrollTrigger?.refresh()
           presenceTrigger?.refresh()
           const initialProgress = activeTimeline.scrollTrigger?.progress ?? 0
+          requestMobileIntroHandoff(initialProgress)
           syncVideoToProgress(initialProgress)
           syncForegroundInteractivity(initialProgress)
           syncTechnologyForegroundOpacity(initialProgress)
+          syncMobileSceneHandoff(initialProgress)
 
-          if (initialProgress < 1) {
+          if (!hasReachedSceneHandoff(initialProgress)) {
             lockTechnologyContent()
           } else {
             settleAtTechnology()
           }
 
           window.addEventListener('pageshow', handlePageShow, { passive: true })
+          if (mobile) window.addEventListener('resize', handleViewportResize, { passive: true })
 
           if (pendingTechnologyAnchor && activeTimeline.scrollTrigger) {
             cancelAnimationFrame(anchorAlignmentFrame)
             anchorAlignmentFrame = requestAnimationFrame(() => {
               if (!activeTimeline.scrollTrigger || disposed) return
               pendingTechnologyAnchor = false
-              window.scrollTo({ top: activeTimeline.scrollTrigger.end, behavior: 'auto' })
+              const anchorProgress = mobile ? MOBILE_TECHNOLOGY_ANCHOR_PROGRESS : 1
+              window.scrollTo({
+                top: activeTimeline.scrollTrigger.start
+                  + (activeTimeline.scrollTrigger.end - activeTimeline.scrollTrigger.start) * anchorProgress,
+                behavior: 'auto',
+              })
             })
           }
         } catch {
@@ -659,6 +909,7 @@ export function useCinematicHeroTechnologyTransition(
           gsapContext?.revert()
           clearCinematicState()
           releaseVideo()
+          if (mobile) activateMobileFallback()
         }
       }
 

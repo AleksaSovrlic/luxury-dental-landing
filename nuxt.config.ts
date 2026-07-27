@@ -47,9 +47,15 @@ const cinematicTransitionPrepaint = `
 
   try {
     const desktop = window.matchMedia('(min-width: 1025px)').matches
+    const mobile = window.matchMedia('(max-width: 640px)').matches
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const cinematicViewport = desktop || mobile
 
-    if (!desktop || reducedMotion) {
+    if (mobile) {
+      root.setAttribute('data-cinematic-mobile', reducedMotion ? 'fallback' : 'pending')
+    }
+
+    if (!cinematicViewport || reducedMotion) {
       root.classList.remove(className)
       return
     }
@@ -65,6 +71,10 @@ const cinematicTransitionPrepaint = `
 
     function recover() {
       root.classList.remove(className)
+      if (mobile) {
+        root.setAttribute('data-cinematic-mobile', 'fallback')
+        document.dispatchEvent(new CustomEvent('lumera:cinematic-mobile-fallback'))
+      }
       cancel()
     }
 
@@ -78,6 +88,9 @@ const cinematicTransitionPrepaint = `
     else window.addEventListener('load', armRecovery, { once: true })
   } catch {
     root.classList.remove(className)
+    if (window.matchMedia('(max-width: 640px)').matches) {
+      root.setAttribute('data-cinematic-mobile', 'fallback')
+    }
     delete window[recoveryKey]
   }
 })()

@@ -18,7 +18,6 @@ useCinematicHeroTechnologyTransition(stageElement, videoElement)
     <video
       ref="videoElement"
       class="cinematic-hero-transition__video"
-      src="/media/cinematic/hero-technology-transition-scrub.mp4"
       muted
       playsinline
       preload="auto"
