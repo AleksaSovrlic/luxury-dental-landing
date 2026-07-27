@@ -12,6 +12,9 @@ const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 const INTRO_REQUEST_EVENT = 'lumera:hero-transition-request'
 const INTRO_COMPLETE_EVENT = 'lumera:hero-intro-complete'
 const TRIGGER_ID = 'lumera-hero-technology-transition'
+const CINEMATIC_WIDE_STATE_ATTRIBUTE = 'data-cinematic-wide'
+const CINEMATIC_WIDE_FALLBACK_EVENT = 'lumera:cinematic-wide-fallback'
+const CINEMATIC_WIDE_CLAIM_EVENT = 'lumera:cinematic-wide-claim'
 const CINEMATIC_MOBILE_STATE_ATTRIBUTE = 'data-cinematic-mobile'
 const CINEMATIC_MOBILE_FALLBACK_EVENT = 'lumera:cinematic-mobile-fallback'
 const CINEMATIC_MOBILE_CLAIM_EVENT = 'lumera:cinematic-mobile-claim'
@@ -51,6 +54,10 @@ export function useHeroTechnologyTransition(
   let pendingLayeredTechnologyAnchor = false
   let removeTechnologyAnchorListener = () => {}
   let removeCinematicMobileListeners = () => {}
+
+  const cinematicWideOwnsScene = () => (
+    document.documentElement.getAttribute(CINEMATIC_WIDE_STATE_ATTRIBUTE) !== 'fallback'
+  )
 
   const cinematicMobileOwnsScene = () => (
     document.documentElement.getAttribute(CINEMATIC_MOBILE_STATE_ATTRIBUTE) !== 'fallback'
@@ -1389,6 +1396,7 @@ export function useHeroTechnologyTransition(
 
       if (context.conditions?.reduce || (!desktop && !tablet && !mobile)) return
       if (desktop && !desktopEnabled) return
+      if (tablet && cinematicWideOwnsScene()) return
       if (mobile && cinematicMobileOwnsScene()) return
 
       let disposed = false
@@ -1492,9 +1500,13 @@ export function useHeroTechnologyTransition(
       transitionInitialized = false
       initializeResponsiveTransition()
     }
+    document.addEventListener(CINEMATIC_WIDE_FALLBACK_EVENT, restartResponsiveTransition)
+    document.addEventListener(CINEMATIC_WIDE_CLAIM_EVENT, restartResponsiveTransition)
     document.addEventListener(CINEMATIC_MOBILE_FALLBACK_EVENT, restartResponsiveTransition)
     document.addEventListener(CINEMATIC_MOBILE_CLAIM_EVENT, restartResponsiveTransition)
     removeCinematicMobileListeners = () => {
+      document.removeEventListener(CINEMATIC_WIDE_FALLBACK_EVENT, restartResponsiveTransition)
+      document.removeEventListener(CINEMATIC_WIDE_CLAIM_EVENT, restartResponsiveTransition)
       document.removeEventListener(CINEMATIC_MOBILE_FALLBACK_EVENT, restartResponsiveTransition)
       document.removeEventListener(CINEMATIC_MOBILE_CLAIM_EVENT, restartResponsiveTransition)
     }
@@ -1508,6 +1520,7 @@ export function useHeroTechnologyTransition(
         || window.matchMedia(TABLET_QUERY).matches
       if (!desktopViewport && !layeredViewport) return
       if (window.matchMedia(REDUCED_MOTION_QUERY).matches) return
+      if (window.matchMedia(TABLET_QUERY).matches && cinematicWideOwnsScene()) return
       if (window.matchMedia(MOBILE_QUERY).matches && cinematicMobileOwnsScene()) return
       if (scrollTrigger?.getById(TRIGGER_ID)) return
 
@@ -1529,7 +1542,7 @@ export function useHeroTechnologyTransition(
         pendingDesktopTechnologyAnchor = true
       } else if (
         (window.matchMedia(MOBILE_QUERY).matches && !cinematicMobileOwnsScene())
-        || window.matchMedia(TABLET_QUERY).matches
+        || (window.matchMedia(TABLET_QUERY).matches && !cinematicWideOwnsScene())
       ) {
         pendingLayeredTechnologyAnchor = true
       }

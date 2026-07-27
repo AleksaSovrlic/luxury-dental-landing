@@ -46,10 +46,14 @@ const cinematicTransitionPrepaint = `
   const root = document.documentElement
 
   try {
-    const desktop = window.matchMedia('(min-width: 1025px)').matches
+    const desktop = window.matchMedia('(min-width: 641px)').matches
     const mobile = window.matchMedia('(max-width: 640px)').matches
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const cinematicViewport = desktop || mobile
+
+    if (desktop) {
+      root.setAttribute('data-cinematic-wide', reducedMotion ? 'fallback' : 'pending')
+    }
 
     if (mobile) {
       root.setAttribute('data-cinematic-mobile', reducedMotion ? 'fallback' : 'pending')
@@ -71,6 +75,10 @@ const cinematicTransitionPrepaint = `
 
     function recover() {
       root.classList.remove(className)
+      if (desktop) {
+        root.setAttribute('data-cinematic-wide', 'fallback')
+        document.dispatchEvent(new CustomEvent('lumera:cinematic-wide-fallback'))
+      }
       if (mobile) {
         root.setAttribute('data-cinematic-mobile', 'fallback')
         document.dispatchEvent(new CustomEvent('lumera:cinematic-mobile-fallback'))
@@ -88,6 +96,9 @@ const cinematicTransitionPrepaint = `
     else window.addEventListener('load', armRecovery, { once: true })
   } catch {
     root.classList.remove(className)
+    if (window.matchMedia('(min-width: 641px)').matches) {
+      root.setAttribute('data-cinematic-wide', 'fallback')
+    }
     if (window.matchMedia('(max-width: 640px)').matches) {
       root.setAttribute('data-cinematic-mobile', 'fallback')
     }

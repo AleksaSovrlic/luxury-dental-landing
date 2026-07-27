@@ -1,13 +1,16 @@
 import { gsap } from 'gsap'
 import { nextTick, onBeforeUnmount, onMounted, type Ref } from 'vue'
 
-const DESKTOP_QUERY = '(min-width: 1025px)'
+const DESKTOP_QUERY = '(min-width: 641px)'
 const MOBILE_QUERY = '(max-width: 640px)'
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 const SCRUB_TRIGGER_ID = 'lumera-cinematic-hero-technology-transition'
 const PRESENCE_TRIGGER_ID = 'lumera-cinematic-technology-presence'
 const CINEMATIC_SOURCE_TYPE = 'video/mp4'
 const PREPAINT_CLASS = 'cinematic-transition-prepaint'
+const WIDE_STATE_ATTRIBUTE = 'data-cinematic-wide'
+const WIDE_FALLBACK_EVENT = 'lumera:cinematic-wide-fallback'
+const WIDE_CLAIM_EVENT = 'lumera:cinematic-wide-claim'
 const MOBILE_STATE_ATTRIBUTE = 'data-cinematic-mobile'
 const MOBILE_FALLBACK_EVENT = 'lumera:cinematic-mobile-fallback'
 const MOBILE_CLAIM_EVENT = 'lumera:cinematic-mobile-claim'
@@ -109,6 +112,12 @@ const activateMobileFallback = () => {
   document.dispatchEvent(new CustomEvent(MOBILE_FALLBACK_EVENT))
 }
 
+const activateWideFallback = () => {
+  document.documentElement.setAttribute(WIDE_STATE_ATTRIBUTE, 'fallback')
+  releasePrepaint()
+  document.dispatchEvent(new CustomEvent(WIDE_FALLBACK_EVENT))
+}
+
 const waitForEvent = (
   target: HTMLVideoElement,
   eventName: 'loadedmetadata' | 'loadeddata' | 'canplay' | 'seeked',
@@ -190,7 +199,9 @@ export function useCinematicHeroTechnologyTransition(
   let matchMediaContext: gsap.MatchMedia | undefined
   let anchorAlignmentFrame = 0
   let pendingTechnologyAnchor = false
+  let initialViewportWasWide = false
   let initialViewportWasMobile = false
+  let wideInitializedOnce = false
   let mobileInitializedOnce = false
   let destroyed = false
   let removeAnchorListener = () => {}
@@ -198,7 +209,14 @@ export function useCinematicHeroTechnologyTransition(
   onMounted(async () => {
     if (!import.meta.client) return
 
+    initialViewportWasWide = window.matchMedia(DESKTOP_QUERY).matches
     initialViewportWasMobile = window.matchMedia(MOBILE_QUERY).matches
+    if (initialViewportWasWide) {
+      document.documentElement.setAttribute(
+        WIDE_STATE_ATTRIBUTE,
+        window.matchMedia(REDUCED_MOTION_QUERY).matches ? 'fallback' : 'available',
+      )
+    }
     if (initialViewportWasMobile) {
       document.documentElement.setAttribute(
         MOBILE_STATE_ATTRIBUTE,
@@ -211,6 +229,11 @@ export function useCinematicHeroTechnologyTransition(
         && !window.matchMedia(REDUCED_MOTION_QUERY).matches
       ) {
         activateMobileFallback()
+      } else if (
+        window.matchMedia(DESKTOP_QUERY).matches
+        && !window.matchMedia(REDUCED_MOTION_QUERY).matches
+      ) {
+        activateWideFallback()
       } else {
         releasePrepaint()
       }
@@ -280,9 +303,14 @@ export function useCinematicHeroTechnologyTransition(
       const desktop = Boolean(matchContext.conditions?.desktop)
       const mobile = Boolean(matchContext.conditions?.mobile)
       if (matchContext.conditions?.reduce || (!desktop && !mobile)) {
+        if (desktop) document.documentElement.setAttribute(WIDE_STATE_ATTRIBUTE, 'fallback')
         if (mobile) document.documentElement.setAttribute(MOBILE_STATE_ATTRIBUTE, 'fallback')
         releasePrepaint()
         return
+      }
+      if (desktop) {
+        document.documentElement.setAttribute(WIDE_STATE_ATTRIBUTE, 'available')
+        document.dispatchEvent(new CustomEvent(WIDE_CLAIM_EVENT))
       }
       if (mobile) {
         document.documentElement.setAttribute(MOBILE_STATE_ATTRIBUTE, 'available')
@@ -290,7 +318,7 @@ export function useCinematicHeroTechnologyTransition(
       }
       if (!stageElement || !videoElement || !rootElement || !scrollTrigger) {
         if (mobile) activateMobileFallback()
-        else releasePrepaint()
+        else activateWideFallback()
         return
       }
 
@@ -374,13 +402,14 @@ export function useCinematicHeroTechnologyTransition(
       )
       if (!targetsAreValid) {
         if (mobile) activateMobileFallback()
-        else releasePrepaint()
+        else activateWideFallback()
         return
       }
 
       const localHero = heroElement!
       const localHeroContent = heroContent!
       const localSpacer = spacerElement!
+      const localTechnologySection = technologySection!
       const localTechnologyStage = technologyStage!
       const localTechnologyContent = technologyContent!
       const localTechnologyCopy = technologyCopy!
@@ -470,7 +499,21 @@ export function useCinematicHeroTechnologyTransition(
         0,
         getScrollDistance() - localHero.offsetHeight,
       )
+      const clearTechnologySceneReservation = () => {
+        if (mobile) return
+        gsap.set(localTechnologySection, { clearProps: 'minHeight' })
+      }
+      const reserveTechnologySceneHeight = () => {
+        if (mobile) return
+
+        clearTechnologySceneReservation()
+        const finalFlowHeight = Math.ceil(localTechnologySection.getBoundingClientRect().height)
+        if (finalFlowHeight > 0) {
+          gsap.set(localTechnologySection, { minHeight: finalFlowHeight })
+        }
+      }
       const applyLayoutCompensation = () => {
+        reserveTechnologySceneHeight()
         gsap.set(localSpacer, { height: getSpacerHeight() })
       }
       const setMobileScenePhase = (phase: 'transition' | 'technology') => {
@@ -564,6 +607,7 @@ export function useCinematicHeroTechnologyTransition(
         if (technologyContentLocked) return
 
         clearTechnologyPosition()
+        reserveTechnologySceneHeight()
         gsap.set(localTechnologyStage, {
           position: 'fixed',
           inset: 0,
@@ -590,6 +634,12 @@ export function useCinematicHeroTechnologyTransition(
         localRoot.removeAttribute('data-cinematic-mode')
         localRoot.removeAttribute('data-cinematic-phase')
         if (
+          config.mode === 'desktop'
+          && document.documentElement.getAttribute(WIDE_STATE_ATTRIBUTE) !== 'fallback'
+        ) {
+          document.documentElement.setAttribute(WIDE_STATE_ATTRIBUTE, 'available')
+        }
+        if (
           config.mode === 'mobile'
           && document.documentElement.getAttribute(MOBILE_STATE_ATTRIBUTE) !== 'fallback'
         ) {
@@ -611,6 +661,7 @@ export function useCinematicHeroTechnologyTransition(
         })
         restoreForegroundInteractivity()
         clearTechnologyPosition()
+        clearTechnologySceneReservation()
       }
       const releaseVideo = () => {
         localVideo.pause()
@@ -628,6 +679,7 @@ export function useCinematicHeroTechnologyTransition(
           clearProps: 'opacity,transform,clipPath,willChange',
         })
         clearTechnologyPosition()
+        clearTechnologySceneReservation()
         setMobileScenePhase('technology')
       }
       const settleAtHero = () => {
@@ -637,6 +689,7 @@ export function useCinematicHeroTechnologyTransition(
         syncTechnologyForegroundOpacity(0)
         clearWillChange()
         clearTechnologyPosition()
+        clearTechnologySceneReservation()
         setMobileScenePhase('transition')
       }
       const syncMobileSceneHandoff = (progress: number) => {
@@ -710,13 +763,15 @@ export function useCinematicHeroTechnologyTransition(
             throw new Error('Cinematic scrub video does not contain the complete frame range.')
           }
           const canClaimWithoutPrepaint = mobile
-            && (mobileInitializedOnce || !initialViewportWasMobile)
+            ? mobileInitializedOnce || !initialViewportWasMobile
+            : wideInitializedOnce || !initialViewportWasWide
           if (
             !document.documentElement.classList.contains(PREPAINT_CLASS)
             && !canClaimWithoutPrepaint
           ) {
             releaseVideo()
             if (mobile) activateMobileFallback()
+            else activateWideFallback()
             return
           }
 
@@ -743,6 +798,10 @@ export function useCinematicHeroTechnologyTransition(
             })
             localRoot.dataset.cinematicTransition = 'active'
             localRoot.dataset.cinematicMode = config.mode
+            if (desktop) {
+              wideInitializedOnce = true
+              document.documentElement.setAttribute(WIDE_STATE_ATTRIBUTE, 'active')
+            }
             if (mobile) {
               mobileInitializedOnce = true
               document.documentElement.setAttribute(MOBILE_STATE_ATTRIBUTE, 'active')
@@ -910,6 +969,7 @@ export function useCinematicHeroTechnologyTransition(
           clearCinematicState()
           releaseVideo()
           if (mobile) activateMobileFallback()
+          else activateWideFallback()
         }
       }
 
