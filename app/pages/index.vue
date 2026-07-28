@@ -3,6 +3,7 @@ import '~/assets/styles/transition.css'
 import CinematicHeroTechnologyTransition from '~/components/transition/CinematicHeroTechnologyTransition.vue'
 import HumanCareSection from '~/components/human-care/HumanCareSection.vue'
 import LuxuryHero from '~/components/hero/LuxuryHero.vue'
+import SelectedTreatmentsSection from '~/components/treatments/SelectedTreatmentsSection.vue'
 import TechnologySection from '~/components/technology/TechnologySection.vue'
 import { useHeroTechnologyTransition } from '~/composables/useHeroTechnologyTransition'
 
@@ -28,5 +29,6 @@ useHeroTechnologyTransition(transitionRoot, { desktop: false })
       <TechnologySection />
       <HumanCareSection />
     </div>
+    <SelectedTreatmentsSection />
   </main>
 </template>
