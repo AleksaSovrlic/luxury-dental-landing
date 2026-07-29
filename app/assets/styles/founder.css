@@ -31,7 +31,7 @@
   min-height: max(52rem, 100svh);
   margin-inline: auto;
   padding: clamp(5.5rem, 8vw, 8rem) clamp(2.5rem, 5.5vw, 5.75rem)
-    clamp(6rem, 8.5vw, 9rem);
+    clamp(1rem, 1.5vw, 1.5rem);
 }
 
 .founder-section__canvas {
@@ -277,7 +277,7 @@
 @media (max-width: 40rem) {
   .founder-section__shell {
     padding: clamp(4.5rem, 15vw, 6rem) clamp(1.25rem, 6vw, 2rem)
-      clamp(5.5rem, 17vw, 7rem);
+      clamp(1.25rem, 4vw, 1.75rem);
   }
 
   .founder-section__canvas {

@@ -80,7 +80,7 @@ useHeroIntroMotion(heroElement)
           <span class="luxury-hero__title-line-text" data-hero-title-line>A SMILE.</span>
         </span>
       </h1>
-      <div id="consultation" class="luxury-hero__consultation">
+      <div class="luxury-hero__consultation">
         <p data-hero-motion="copy">Digital planning, refined aesthetics, and care designed around you.</p>
         <a class="luxury-hero__primary-action" href="#consultation" data-hero-motion="primary-action">
           <span>REQUEST A CONSULTATION</span>
