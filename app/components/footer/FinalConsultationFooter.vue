@@ -2,53 +2,27 @@
 import '~/assets/styles/final-footer.css'
 import { clinicProfile } from '~/config/clinic'
 
-interface ConsultationAction {
-  href: string
-  external: boolean
-  fallback: 'booking' | 'email' | 'phone'
-}
-
 const consultationSection = ref<HTMLElement | null>(null)
 const motionReady = ref(false)
 const revealed = ref(false)
 let revealObserver: IntersectionObserver | undefined
 
-const primaryAction = computed<ConsultationAction | null>(() => {
-  if (clinicProfile.booking.url) {
-    return {
-      href: clinicProfile.booking.url,
-      external: /^https?:\/\//.test(clinicProfile.booking.url),
-      fallback: 'booking',
-    }
-  }
+const phoneHref = computed(() => {
+  const value = clinicProfile.phone?.value.trim()
 
-  if (clinicProfile.email) {
-    const subject = encodeURIComponent('Private consultation request')
-    return {
-      href: `mailto:${clinicProfile.email.address}?subject=${subject}`,
-      external: false,
-      fallback: 'email',
-    }
-  }
+  if (!value) return null
 
-  if (clinicProfile.phone) {
-    return {
-      href: `tel:${clinicProfile.phone.value}`,
-      external: false,
-      fallback: 'phone',
-    }
-  }
-
-  return null
+  const normalizedValue = value.replace(/[^\d+]/g, '')
+  return /^\+?\d{6,15}$/.test(normalizedValue) ? `tel:${normalizedValue}` : null
 })
 
-const phoneHref = computed(() =>
-  clinicProfile.phone ? `tel:${clinicProfile.phone.value}` : null,
-)
+const emailHref = computed(() => {
+  const address = clinicProfile.email?.address.trim()
 
-const emailHref = computed(() =>
-  clinicProfile.email ? `mailto:${clinicProfile.email.address}` : null,
-)
+  if (!address || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) return null
+
+  return `mailto:${address}`
+})
 
 const auxiliaryLinks = computed(() => [
   ...clinicProfile.communicationLinks,
@@ -119,29 +93,42 @@ onBeforeUnmount(() => revealObserver?.disconnect())
               Tell us what you would like to change—and what you would never want to lose.
             </p>
 
-            <div v-if="primaryAction || phoneHref" class="final-consultation__actions">
-              <a
-                v-if="primaryAction"
-                class="final-consultation__primary"
-                :href="primaryAction.href"
-                :target="primaryAction.external ? '_blank' : undefined"
-                :rel="primaryAction.external ? 'noopener noreferrer' : undefined"
-                :data-consultation-fallback="primaryAction.fallback"
-              >
-                <span>REQUEST A CONSULTATION</span>
-                <svg aria-hidden="true" viewBox="0 0 20 20">
-                  <path d="M3 10h13M12 5l5 5-5 5" />
-                </svg>
-              </a>
+            <dl
+              v-if="clinicProfile.phone || clinicProfile.email"
+              class="final-consultation__contacts"
+            >
+              <div v-if="clinicProfile.phone" class="final-consultation__contact">
+                <dt>CALL THE CLINIC</dt>
+                <dd>
+                  <a
+                    v-if="phoneHref"
+                    class="final-consultation__contact-value"
+                    :href="phoneHref"
+                  >
+                    {{ clinicProfile.phone.display }}
+                  </a>
+                  <span v-else class="final-consultation__contact-value">
+                    {{ clinicProfile.phone.display }}
+                  </span>
+                </dd>
+              </div>
 
-              <a
-                v-if="phoneHref && primaryAction?.fallback !== 'phone'"
-                class="final-consultation__secondary"
-                :href="phoneHref"
-              >
-                CALL THE CLINIC
-              </a>
-            </div>
+              <div v-if="clinicProfile.email" class="final-consultation__contact">
+                <dt>WRITE TO THE CLINIC</dt>
+                <dd>
+                  <a
+                    v-if="emailHref"
+                    class="final-consultation__contact-value"
+                    :href="emailHref"
+                  >
+                    {{ clinicProfile.email.display }}
+                  </a>
+                  <span v-else class="final-consultation__contact-value">
+                    {{ clinicProfile.email.display }}
+                  </span>
+                </dd>
+              </div>
+            </dl>
           </div>
         </div>
       </div>
