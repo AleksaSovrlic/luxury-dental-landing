@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { clinicProfile } from '~/config/clinic'
+
 const menuOpen = ref(false)
 const menuButton = ref<HTMLButtonElement | null>(null)
 const menuPanel = ref<HTMLElement | null>(null)
@@ -116,9 +118,15 @@ onBeforeUnmount(() => {
 
 <template>
   <header class="luxury-header" data-hero-motion="header">
-    <a class="luxury-header__brand" href="#experience" aria-label="Lumera Dental, home">
-      <span class="luxury-header__brand-name">LUMERA</span>
-      <span class="luxury-header__brand-descriptor">DENTAL</span>
+    <a
+      class="luxury-header__brand"
+      href="#experience"
+      :aria-label="`${clinicProfile.brand.name}, home`"
+    >
+      <span class="luxury-header__brand-name">{{ clinicProfile.brand.wordmark.name }}</span>
+      <span class="luxury-header__brand-descriptor">
+        {{ clinicProfile.brand.wordmark.descriptor }}
+      </span>
     </a>
 
     <nav class="luxury-header__desktop-nav" aria-label="Primary navigation">
@@ -159,9 +167,16 @@ onBeforeUnmount(() => {
       aria-label="Mobile navigation"
     >
       <div class="luxury-header__mobile-nav-header">
-        <a class="luxury-header__brand" href="#experience" aria-label="Lumera Dental, home" @click="closeMenu()">
-          <span class="luxury-header__brand-name">LUMERA</span>
-          <span class="luxury-header__brand-descriptor">DENTAL</span>
+        <a
+          class="luxury-header__brand"
+          href="#experience"
+          :aria-label="`${clinicProfile.brand.name}, home`"
+          @click="closeMenu()"
+        >
+          <span class="luxury-header__brand-name">{{ clinicProfile.brand.wordmark.name }}</span>
+          <span class="luxury-header__brand-descriptor">
+            {{ clinicProfile.brand.wordmark.descriptor }}
+          </span>
         </a>
         <button
           ref="menuCloseButton"

@@ -166,9 +166,15 @@ onBeforeUnmount(() => revealObserver?.disconnect())
             <a v-if="clinicProfile.phone && phoneHref" :href="phoneHref">
               {{ clinicProfile.phone.display }}
             </a>
+            <span v-else-if="clinicProfile.phone" class="site-footer__contact-value">
+              {{ clinicProfile.phone.display }}
+            </span>
             <a v-if="clinicProfile.email && emailHref" :href="emailHref">
               {{ clinicProfile.email.display }}
             </a>
+            <span v-else-if="clinicProfile.email" class="site-footer__contact-value">
+              {{ clinicProfile.email.display }}
+            </span>
 
             <div v-if="auxiliaryLinks.length" class="site-footer__auxiliary-links">
               <a

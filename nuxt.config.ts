@@ -1,3 +1,8 @@
+import { clinicProfile } from './app/config/clinic'
+
+const siteTitle = `${clinicProfile.brand.name} — ${clinicProfile.brand.tagline}`
+const siteDescription =
+  `${clinicProfile.brand.name} pairs digital planning, refined aesthetics, and care designed around you.`
 const heroIntroPrepaint = `
 (() => {
   const className = 'hero-intro-prepaint'
@@ -110,6 +115,16 @@ const cinematicTransitionPrepaint = `
 export default defineNuxtConfig({
   compatibilityDate: '2026-07-19',
   devtools: { enabled: false },
+  routeRules: {
+    '/**': {
+      headers: {
+        'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+        'referrer-policy': 'strict-origin-when-cross-origin',
+        'x-content-type-options': 'nosniff',
+        'x-frame-options': 'SAMEORIGIN',
+      },
+    },
+  },
   css: [
     '@fontsource/instrument-serif/400.css',
     '@fontsource-variable/manrope/index.css',
@@ -120,7 +135,7 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'en' },
-      title: 'Lumera Dental — Digital Precision, Human Care',
+      title: siteTitle,
       script: [
         {
           key: 'cinematic-transition-prepaint',
@@ -136,10 +151,16 @@ export default defineNuxtConfig({
       meta: [
         {
           name: 'description',
-          content: 'Lumera Dental pairs digital planning, refined aesthetics, and care designed around you.',
+          content: siteDescription,
         },
         { name: 'robots', content: 'noindex, nofollow, noarchive' },
         { name: 'theme-color', content: '#f7f8fa' },
+        { property: 'og:type', content: 'website' },
+        { property: 'og:title', content: siteTitle },
+        { property: 'og:description', content: siteDescription },
+        { name: 'twitter:card', content: 'summary' },
+        { name: 'twitter:title', content: siteTitle },
+        { name: 'twitter:description', content: siteDescription },
       ],
     },
   },

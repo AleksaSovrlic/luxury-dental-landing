@@ -142,7 +142,7 @@
 }
 
 .selected-treatment:nth-child(even) .selected-treatment__media {
-  grid-column: 6 / -1;
+  grid-column: 5 / -1;
 }
 
 .selected-treatment:nth-child(even) .selected-treatment__content {
@@ -152,7 +152,7 @@
 }
 
 .selected-treatment:nth-child(3) .selected-treatment__media {
-  grid-column: 1 / span 7;
+  grid-column: 1 / span 8;
 }
 
 .selected-treatment:nth-child(3) .selected-treatment__content {

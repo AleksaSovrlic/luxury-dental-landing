@@ -236,6 +236,7 @@ a.final-consultation__contact-value:hover {
 }
 
 .site-footer__group > a,
+.site-footer__contact-value,
 .site-footer address a,
 .site-footer__auxiliary-links a,
 .site-footer__navigation a {
@@ -252,8 +253,15 @@ a.final-consultation__contact-value:hover {
     text-decoration-color 180ms ease;
 }
 
-.site-footer__group > a + a {
+.site-footer__group > a + a,
+.site-footer__group > a + .site-footer__contact-value,
+.site-footer__group > .site-footer__contact-value + a,
+.site-footer__group > .site-footer__contact-value + .site-footer__contact-value {
   margin-top: 0.24rem;
+}
+
+.site-footer__contact-value {
+  overflow-wrap: anywhere;
 }
 
 .site-footer address a,

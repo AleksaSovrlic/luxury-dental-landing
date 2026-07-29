@@ -21,6 +21,10 @@ export interface ClinicProfile {
   brand: {
     name: string
     tagline: string
+    wordmark: {
+      name: string
+      descriptor: string
+    }
   }
   booking: {
     url: string | null
@@ -46,6 +50,10 @@ export const clinicProfile: ClinicProfile = {
   brand: {
     name: 'Lumera Dental',
     tagline: 'Digital precision. Human care.',
+    wordmark: {
+      name: 'LUMERA',
+      descriptor: 'DENTAL',
+    },
   },
   booking: {
     url: null,

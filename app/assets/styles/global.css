@@ -36,6 +36,38 @@ img {
   max-width: 100%;
 }
 
+.skip-link {
+  position: fixed;
+  z-index: 10000;
+  top: 0.75rem;
+  left: 0.75rem;
+  max-width: calc(100vw - 1.5rem);
+  padding: 0.75rem 1rem;
+  border: 1px solid rgba(247, 248, 250, 0.3);
+  background: var(--ink);
+  color: var(--white);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+  translate: 0 calc(-100% - 1rem);
+  transition: translate 160ms ease;
+}
+
+.skip-link:focus {
+  outline: 2px solid var(--white);
+  outline-offset: 0.2rem;
+  translate: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skip-link {
+    transition: none;
+  }
+}
+
 ::selection {
   background: var(--deep-blue);
   color: var(--white);
