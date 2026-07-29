@@ -21,8 +21,8 @@
   z-index: 1;
   width: min(100%, 100rem);
   margin-inline: auto;
-  padding: clamp(7rem, 11vw, 11rem) clamp(2.5rem, 5.5vw, 5.5rem)
-    clamp(8rem, 13vw, 13rem);
+  padding: clamp(4rem, 5vw, 5rem) clamp(2.5rem, 5.5vw, 5.5rem)
+    clamp(4.5rem, 5.5vw, 6rem);
 }
 
 .selected-treatments__introduction {
@@ -62,8 +62,8 @@
 
 .selected-treatments__list {
   display: grid;
-  gap: clamp(7rem, 11vw, 11rem);
-  margin-top: clamp(6.5rem, 10vw, 10rem);
+  gap: clamp(4rem, 6vw, 6.5rem);
+  margin-top: clamp(4.5rem, 6.5vw, 7rem);
 }
 
 .selected-treatment {
@@ -203,7 +203,7 @@
   }
 
   .selected-treatments__list {
-    gap: clamp(5.5rem, 10vw, 7rem);
+    gap: clamp(4rem, 7vw, 5.5rem);
   }
 
   .selected-treatment,
@@ -259,8 +259,8 @@
   }
 
   .selected-treatments__list {
-    gap: clamp(4.75rem, 19vw, 6.5rem);
-    margin-top: clamp(4.5rem, 18vw, 6rem);
+    gap: clamp(3.75rem, 15vw, 5rem);
+    margin-top: clamp(3.75rem, 14vw, 5rem);
   }
 
   .selected-treatment__media {

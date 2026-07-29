@@ -1,0 +1,341 @@
+.smile-transformation {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  color: #17232e;
+  background: #dfe6e8;
+}
+
+.smile-transformation__backdrop {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 72% 46% at 84% 45%, rgba(73, 104, 122, 0.12), transparent 76%),
+    radial-gradient(ellipse 52% 30% at 12% 8%, rgba(255, 254, 250, 0.58), transparent 74%),
+    linear-gradient(180deg, #f1eee7 0%, #e9ebea 10rem, #e1e7e8 46%, #dce4e6 100%);
+  pointer-events: none;
+}
+
+.smile-transformation__backdrop::after {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 52% 30% at 84% 18%, rgba(194, 178, 154, 0.08), transparent 76%),
+    linear-gradient(180deg, rgba(241, 238, 231, 0.98), rgba(242, 238, 231, 0.94));
+  opacity: 0;
+  content: '';
+  pointer-events: none;
+}
+
+.smile-transformation__shell {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 104rem);
+  margin-inline: auto;
+  padding: clamp(4.25rem, 4.75vw, 5.25rem) clamp(2.5rem, 5.5vw, 5.5rem)
+    clamp(7rem, 8.5vw, 9.5rem);
+}
+
+.smile-transformation__layout {
+  display: grid;
+  grid-template-columns: minmax(30rem, 0.88fr) minmax(0, 1.12fr);
+  column-gap: clamp(3.5rem, 5vw, 6rem);
+  align-items: center;
+}
+
+.smile-transformation__story {
+  grid-column: 1;
+  padding-block: clamp(0.4rem, 1.2vw, 1.15rem);
+}
+
+.smile-transformation__introduction {
+  max-width: 35rem;
+}
+
+.smile-transformation__eyebrow {
+  margin: 0;
+  color: #667982;
+  font-family: var(--font-sans);
+  font-size: clamp(0.66rem, 0.72vw, 0.74rem);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: 0.2em;
+}
+
+.smile-transformation__title {
+  margin: clamp(1.8rem, 2.8vw, 2.75rem) 0 0;
+  color: #17232e;
+  font-family: var(--font-display);
+  font-size: clamp(4.15rem, 5.35vw, 5.9rem);
+  font-weight: 400;
+  line-height: 0.88;
+  letter-spacing: -0.043em;
+}
+
+.smile-transformation__title span {
+  display: block;
+  white-space: nowrap;
+}
+
+.smile-transformation__copy {
+  width: min(100%, 33rem);
+  margin: clamp(1.75rem, 2.6vw, 2.4rem) 0 0;
+  color: #596265;
+  font-family: var(--font-sans);
+  font-size: clamp(0.94rem, 1vw, 1.04rem);
+  line-height: 1.72;
+  text-wrap: pretty;
+}
+
+.smile-transformation__narrative {
+  display: grid;
+  gap: 0;
+  max-width: 33rem;
+  margin-top: clamp(3.1rem, 4.6vw, 4.75rem);
+  border-bottom: 1px solid rgba(42, 57, 64, 0.16);
+}
+
+.smile-transformation__narrative article {
+  display: grid;
+  grid-template-columns: minmax(4.8rem, 0.28fr) minmax(0, 1fr);
+  gap: clamp(1rem, 1.8vw, 1.75rem);
+  padding-block: clamp(1.2rem, 1.8vw, 1.6rem);
+  border-top: 1px solid rgba(42, 57, 64, 0.16);
+}
+
+.smile-transformation__narrative h3,
+.smile-transformation__narrative p {
+  margin: 0;
+}
+
+.smile-transformation__narrative h3 {
+  color: #536b76;
+  font-family: var(--font-sans);
+  font-size: clamp(0.65rem, 0.7vw, 0.72rem);
+  font-weight: 680;
+  line-height: 1.4;
+  letter-spacing: 0.19em;
+}
+
+.smile-transformation__narrative p {
+  color: #646967;
+  font-family: var(--font-sans);
+  font-size: clamp(0.84rem, 0.88vw, 0.93rem);
+  line-height: 1.62;
+  text-wrap: pretty;
+}
+
+.smile-transformation__portraits {
+  display: grid;
+  grid-column: 2;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1rem, 1.7vw, 1.75rem);
+}
+
+.smile-transformation__portrait {
+  min-width: 0;
+  margin: 0;
+}
+
+.smile-transformation__portrait figcaption {
+  padding-block: 0.9rem;
+  border-top: 1px solid rgba(42, 57, 64, 0.2);
+  color: #556b74;
+  font-family: var(--font-sans);
+  font-size: clamp(0.65rem, 0.69vw, 0.71rem);
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: 0.2em;
+}
+
+.smile-transformation__portrait-frame {
+  position: relative;
+  aspect-ratio: 0.8884;
+  overflow: hidden;
+  border-radius: clamp(0.65rem, 0.9vw, 0.9rem);
+  background: #d8cfc2;
+  box-shadow: 0 2.25rem 4.75rem rgba(50, 48, 44, 0.105);
+}
+
+.smile-transformation__portrait-frame::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: inherit;
+  content: '';
+  pointer-events: none;
+}
+
+.smile-transformation__portrait-image {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  display: block;
+  width: 200%;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+}
+
+.smile-transformation__portrait-image--after {
+  translate: -50% 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .smile-transformation--motion-ready .smile-transformation__backdrop::after {
+    transition: opacity 1.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .smile-transformation--motion-ready:not(.is-revealed)
+    .smile-transformation__backdrop::after {
+    opacity: 1;
+  }
+
+  .smile-transformation--motion-ready [data-transformation-introduction],
+  .smile-transformation--motion-ready [data-transformation-narrative],
+  .smile-transformation--motion-ready [data-transformation-comparison] {
+    transition:
+      opacity 0.85s ease,
+      translate 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .smile-transformation--motion-ready [data-transformation-introduction] {
+    transition-delay: 0.06s;
+  }
+
+  .smile-transformation--motion-ready [data-transformation-narrative] {
+    transition-delay: 0.16s;
+  }
+
+  .smile-transformation--motion-ready [data-transformation-comparison] {
+    transition-duration: 1.05s;
+    transition-delay: 0.2s;
+  }
+
+  .smile-transformation--motion-ready:not(.is-revealed) [data-transformation-introduction],
+  .smile-transformation--motion-ready:not(.is-revealed) [data-transformation-narrative],
+  .smile-transformation--motion-ready:not(.is-revealed) [data-transformation-comparison] {
+    opacity: 0;
+    translate: 0 1.1rem;
+  }
+}
+
+@media (max-width: 64rem) {
+  .smile-transformation__shell {
+    padding-inline: clamp(2rem, 6vw, 4.5rem);
+  }
+
+  .smile-transformation__layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .smile-transformation__story {
+    display: contents;
+  }
+
+  .smile-transformation__introduction {
+    order: 1;
+    width: min(100%, 52rem);
+    max-width: none;
+  }
+
+  .smile-transformation__title {
+    width: min(100%, 48rem);
+    font-size: clamp(4rem, 8vw, 5.7rem);
+  }
+
+  .smile-transformation__copy {
+    width: min(100%, 39rem);
+  }
+
+  .smile-transformation__narrative {
+    order: 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(2rem, 5vw, 4rem);
+    max-width: none;
+    margin-top: clamp(3.5rem, 7vw, 5.5rem);
+    border-bottom: 0;
+  }
+
+  .smile-transformation__narrative article {
+    display: block;
+  }
+
+  .smile-transformation__narrative p {
+    max-width: 26rem;
+    margin-top: 1rem;
+  }
+
+  .smile-transformation__portraits {
+    order: 3;
+    grid-column: auto;
+    gap: clamp(1rem, 3vw, 2rem);
+    margin-top: clamp(4.5rem, 9vw, 7rem);
+  }
+}
+
+@media (max-width: 48rem) {
+  .smile-transformation {
+    background: #e1e6e7;
+  }
+
+  .smile-transformation__backdrop {
+    background:
+      radial-gradient(ellipse 72% 38% at 86% 36%, rgba(73, 104, 122, 0.09), transparent 78%),
+      radial-gradient(ellipse 48% 24% at 10% 7%, rgba(255, 254, 250, 0.54), transparent 76%),
+      linear-gradient(180deg, #f1eee7 0%, #eaebe9 7rem, #e2e7e7 38%, #dfe5e6 100%);
+  }
+
+  .smile-transformation__shell {
+    padding: clamp(5.5rem, 18vw, 7rem) clamp(1.25rem, 6vw, 2rem)
+      clamp(6rem, 18vw, 8rem);
+  }
+
+  .smile-transformation__title {
+    margin-top: 1.8rem;
+    font-size: clamp(3.3rem, 15.5vw, 4.75rem);
+    line-height: 0.88;
+  }
+
+  .smile-transformation__title span {
+    white-space: normal;
+  }
+
+  .smile-transformation__copy {
+    width: min(100%, 29rem);
+    margin-top: clamp(1.75rem, 7vw, 2.5rem);
+    font-size: clamp(0.92rem, 4vw, 1rem);
+  }
+
+  .smile-transformation__narrative {
+    display: none;
+  }
+
+  .smile-transformation__portraits {
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(2.75rem, 10vw, 4rem);
+    margin-top: clamp(3.75rem, 14vw, 5rem);
+  }
+
+  .smile-transformation__portrait figcaption {
+    padding-block: 0.85rem;
+    font-size: 0.67rem;
+  }
+
+  .smile-transformation__portrait-frame {
+    border-radius: 0.6rem;
+    box-shadow: 0 2rem 4rem rgba(59, 47, 35, 0.09);
+  }
+
+  .smile-transformation__portrait-frame::after {
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+}
+
+@media (max-width: 22rem) {
+  .smile-transformation__title {
+    font-size: clamp(3rem, 15vw, 3.4rem);
+  }
+}
