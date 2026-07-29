@@ -41,6 +41,7 @@ export interface ClinicProfile {
   hours: readonly ClinicHours[]
   communicationLinks: readonly ClinicLink[]
   socialLinks: readonly ClinicLink[]
+  primaryNavigation: readonly ClinicLink[]
   footerNavigation: readonly ClinicLink[]
 }
 
@@ -79,6 +80,14 @@ export const clinicProfile: ClinicProfile = {
   ],
   communicationLinks: [],
   socialLinks: [],
+  primaryNavigation: [
+    { label: 'TECHNOLOGY', href: '#technology', external: false },
+    { label: 'HUMAN CARE', href: '#human-care', external: false },
+    { label: 'TREATMENTS', href: '#treatments', external: false },
+    { label: 'RESULTS', href: '#smile-transformation', external: false },
+    { label: 'CLINIC', href: '#clinic', external: false },
+    { label: 'CONTACT', href: '#consultation', external: false },
+  ],
   footerNavigation: [
     { label: 'Experience', href: '#experience', external: false },
     { label: 'Technology', href: '#technology', external: false },

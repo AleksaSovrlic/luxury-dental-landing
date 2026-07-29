@@ -10,13 +10,7 @@ let lockedScrollPosition = 0
 let previousBodyStyle: string | null = null
 let previousHtmlStyle: string | null = null
 
-const navigation = [
-  { label: 'EXPERIENCE', href: '#experience' },
-  { label: 'TREATMENTS', href: '#treatments' },
-  { label: 'TECHNOLOGY', href: '#technology' },
-  { label: 'CLINIC', href: '#clinic' },
-  { label: 'CONTACT', href: '#consultation' },
-]
+const navigation = clinicProfile.primaryNavigation
 
 function lockBodyScroll() {
   if (!import.meta.client) return
@@ -130,7 +124,13 @@ onBeforeUnmount(() => {
     </a>
 
     <nav class="luxury-header__desktop-nav" aria-label="Primary navigation">
-      <a v-for="item in navigation" :key="item.label" :href="item.href">
+      <a
+        v-for="item in navigation"
+        :key="item.href"
+        :href="item.href"
+        :target="item.external ? '_blank' : undefined"
+        :rel="item.external ? 'noopener noreferrer' : undefined"
+      >
         {{ item.label }}
       </a>
     </nav>
@@ -192,8 +192,10 @@ onBeforeUnmount(() => {
       <nav class="luxury-header__mobile-nav-links" aria-label="Mobile navigation links">
         <a
           v-for="item in navigation"
-          :key="item.label"
+          :key="item.href"
           :href="item.href"
+          :target="item.external ? '_blank' : undefined"
+          :rel="item.external ? 'noopener noreferrer' : undefined"
           @click="closeMenu()"
         >
           {{ item.label }}
