@@ -12,7 +12,7 @@ const navigation = [
   { label: 'EXPERIENCE', href: '#experience' },
   { label: 'TREATMENTS', href: '#treatments' },
   { label: 'TECHNOLOGY', href: '#technology' },
-  { label: 'CLINIC', href: '#consultation' },
+  { label: 'CLINIC', href: '#clinic' },
   { label: 'CONTACT', href: '#consultation' },
 ]
 

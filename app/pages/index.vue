@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import '~/assets/styles/transition.css'
 import CinematicHeroTechnologyTransition from '~/components/transition/CinematicHeroTechnologyTransition.vue'
+import FounderSection from '~/components/doctor/FounderSection.vue'
 import HumanCareSection from '~/components/human-care/HumanCareSection.vue'
 import LuxuryHero from '~/components/hero/LuxuryHero.vue'
 import SelectedTreatmentsSection from '~/components/treatments/SelectedTreatmentsSection.vue'
@@ -32,5 +33,6 @@ useHeroTechnologyTransition(transitionRoot, { desktop: false })
     </div>
     <SelectedTreatmentsSection />
     <SmileTransformationSection />
+    <FounderSection />
   </main>
 </template>
